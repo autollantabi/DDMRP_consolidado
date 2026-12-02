@@ -5,6 +5,9 @@
 > `Documents\GitHub\DDMRP_consolidado` (repositorio). Ver [Las dos carpetas](#13-ejecutar-y-mantener).
 > La versión completa, con ejemplos, diagramas y las consultas de las vistas, es **`DOCUMENTACION_DDMRP.html`**
 > (en Scripts también está en PDF).
+> Cada versión (normal, mensualizado, consolidado y consolidado v1), fórmula por fórmula y con el SQL exacto, está en
+> **`DOCUMENTACION_VERSIONES_DDMRP.html`** (4 pestañas). Se vuelve a generar desde el código con
+> `python documentacion\generar_documentacion_versiones.py` cuando cambia una fórmula.
 
 ---
 
@@ -153,7 +156,7 @@ Carpeta `tablas_resumen\`. Cada script prepara una tabla que después usan los c
 | `ddmrp_bodega.py` → `core.ddmrp_bodegas` | SAP HANA | Stock actual en las bodegas de venta (+ homologación del stock) | EN STOCK |
 | `ddmrp_inventario.py` → `core.ddmrp_inventario` | `hec_inventario` | Días del año y de 90 días en que alguna bodega de venta tuvo 4 o más unidades (`inv_stock > 3`, por bodega, no sobre la suma) | DIAS INV 1 AÑO / 90D, divisor del ADU |
 | `ddmrp_ventas_picos.py` → `core.ddmrp_ventas_picos` | `hec_ventas` | Venta por día, picos (Z modificado), ADU con y sin picos, CV y VF. Últimos 365 días, sin PPTO, solo EQUIPO DE MAYOREO y B2B, sin 4 clientes relacionados | ADU, ADU SIN PICOS, VF |
-| `ddmrp_proveedores_dlt.py` → `core.ddmrp_proveedores_dlt` | tabla cargada a mano (29 proveedores) | DLT MAX = confirmación + producción + backorder + booking + tránsito + aduana; DLT MIN = sin backorder | DLT |
+| `ddmrp_proveedores_dlt.py` → `core.ddmrp_proveedores_dlt` | tabla cargada a mano (29 proveedores; se edita con el botón *Tiempos DLT* del consolidado v1) | DLT MAX = confirmación + producción + backorder + booking + tránsito + aduana; DLT MIN = sin backorder | DLT |
 | `ddmrp_proveedor_item.py` → `core.ddmrp_proveedor_item` | `dim_item`, importaciones | Proveedor 1 y 2 con nombre (IKONIX por marca) | COD. PROV1/2, PROV1/2 |
 | `ddmrp_medidas_top.py` → `core.ddmrp_medidas_top` | `core.ddmrp_medidastop` | TOP = 'SI' si la descripción tiene una medida TOP | TOP |
 | `ddmrp_abc.py` → `core.ddmrp_abc` | `hec_ventas` | Score 20 % unidades + 30 % venta + 50 % utilidad: A hasta 80 %, B hasta 95 %, C el resto; nuevo → C; venta ≤ 0 → D | CLASIF. PARETO |
@@ -279,36 +282,48 @@ C:\Users\plituma\Documents\Scripts\.venv\Scripts\python.exe consolidado_v1\ddmrp
 
 | Archivo | Qué tiene |
 |---|---|
-| `ddmrp_consolidado_v1.py` | Se ejecuta este. Filtros del DDMRP, consulta de origen (`SQL_ITEMS`), columnas en el orden del Excel, grupos, ocultas, colores de fila, indicadores, filtros de la ventana y las 24 fórmulas del *Excel de validación* (`FORMULAS_EXCEL_VALIDACION`) |
-| `formulas_ddmrp_v1.sql` | **Todas las fórmulas** (62, en 11 pasos), una por columna. **Aquí se cambia un cálculo.** |
+| `ddmrp_consolidado_v1.py` | Se ejecuta este. Grupos de producto (`GRUPOS_PRODUCTO`: una pestaña por grupo), tablas resumen (las de `master_llantas.py`, mismo orden) y programa |
+| `grupos\<grupo>\grupo.py` | Uno por grupo (LLANTAS, LUBRICANTES, HERRAMIENTAS…): nombre de las tarjetas de filtros, columnas en orden, grupos de columnas, ocultas, colores, indicadores, filtros de la ventana, nombre del Excel y fórmulas del *Excel de validación* |
+| `grupos\<grupo>\consulta_principal.sql` | Consulta de datos de origen del grupo (sin cálculos). Consulta normal: se copia y se ejecuta tal cual en pgAdmin; **su WHERE dice qué ítems entran** (cada condición sale como tarjeta y en el embudo); cada grupo puede tener sus columnas (LUBRICANTES: sin RIN / SERIE / ANCHO y con 16 datos propios, de APLICACION a ESTRATEGIA PRODUCCION, después de ANT. en el grupo abierto DATOS DEL LUBRICANTE; MARCA y DISEÑO siempre visibles; HERRAMIENTAS: sin RIN / SERIE / ANCHO / DISEÑO y con 13 datos propios, de UNIDADES EMPAQUE a PARTIDA ARANCELARIA, después de ANT. en el grupo abierto DATOS DE LA HERRAMIENTA; MARCA siempre visible). La columna GRUPO (`dit_grupo`) se muestra como **LÍNEA NEGOCIO** en las 3 pestañas y en el Excel (`NOMBRES_ENCABEZADO` en `grupo.py`); por dentro sigue siendo GRUPO porque las fórmulas la usan así. Cada nombre de columna (`AS "..."`) va **una sola vez**: si se repite, las fórmulas dan error *column reference ... is ambiguous* |
+| `grupos\<grupo>\formulas.sql` | **Todas las fórmulas** del grupo (llantas: 62, en 11 pasos). **Aquí se cambia un cálculo.** |
 | `ddmrp_v1_motor.py` | Arma la consulta de solo lectura (`WITH paso_0 AS MATERIALIZED (…) …`); cambia `PAR(x)` por REDONDEA.PAR. No se toca. |
 | `ddmrp_v1_ventana.py` | La ventana (Qt / PySide6). |
 | `ddmrp_v1_legible.py` | Pestaña Cálculos: muestra cada fórmula del .sql como fórmula de Excel. Solo muestra. |
 | `ddmrp_v1_excel.py` | Botones *Exportar a Excel* y *Excel de validación*. |
+| `ddmrp_v1_dlt.py` | Botón *Tiempos DLT*: ver y editar `core.ddmrp_proveedores_dlt` (lo único que el v1 escribe, y solo al dar *Guardar*). |
 
-**Cómo cambiar una fórmula:** abrir `formulas_ddmrp_v1.sql` (cada paso empieza con `-- @PASO n · TÍTULO`; cada
+**Cómo cambiar una fórmula:** abrir `grupos\<grupo>\formulas.sql` (cada paso empieza con `-- @PASO n · TÍTULO`; cada
 fórmula termina en `AS "COLUMNA",`; las líneas `--` son la explicación), cambiar solo esa fórmula (puede usar
 columnas de pasos **anteriores**; el diccionario Excel → SQL está al inicio del archivo) y en la ventana dar
-**⟳ Actualizar datos**. Si hay un error, lo dice con el número de línea y deja los datos de antes. Se calcula
+**Solo recalcular**. Si hay un error, lo dice con el número de línea y deja los datos de antes. Se calcula
 con **todos los decimales**; el selector *Decimales* solo cambia cómo se ve.
 
 **La ventana:**
-- Barra de arriba: *DATOS AL* (fecha y hora de la lectura), *Actualizar datos* y filtros fijos.
+- Arriba, **una pestaña por grupo de producto** (LLANTAS, LUBRICANTES, HERRAMIENTAS…); cada grupo se lee al abrir su pestaña.
+- Arriba a la derecha, **⏱ Tiempos DLT**: la tabla `core.ddmrp_proveedores_dlt` (se llena a mano). Se pueden
+  agregar filas, quitar filas y cambiar los tiempos; muestra el nombre del proveedor y el DLT MAX / MIN en vivo,
+  marca filas nuevas, celdas cambiadas, producción / tránsito / aduana en 0 y empresa + proveedor repetidos (no
+  deja guardar repetidos). **Guardar en el DWH** pide confirmación con la lista de cambios, guarda todo en una
+  transacción, recalcula DLT MAX / MIN con la fórmula de `ddmrp_proveedores_dlt.py` y recalcula la pestaña
+  abierta (las otras al volver a ellas).
+- Barra de cada grupo: *DATOS AL*, **⟳ Actualizar todo** (corre las 7 tablas resumen en el orden de
+  `master_llantas.py`, 1 a 2 minutos, y recalcula; las otras pestañas se recalculan al volver a ellas),
+  **Solo recalcular** (relee datos y fórmulas) y filtros fijos.
 - *Datos del ítem*: indicadores (ítems mostrados, con pedido a piso, PEDIDO AJUSTADO DDMRP, PEDIDO AJUSTADO
-  DDMRP JP, PEDIDO SUGERIDO AJUSTADO A PISO), buscador, 8 filtros (activos en amarillo), columnas ancladas hasta
+  DDMRP JP, PEDIDO SUGERIDO AJUSTADO A PISO), buscador, 8 filtros de selección múltiple (casillas; buscador + Enter marca los que coinciden; activos en amarillo), columnas ancladas hasta
   `ANT.`, grupos `[+]`/`[-]`, colores de fila, ordenar con clic en el encabezado.
 - *Filtros*: embudo de los filtros fijos, filtros puestos (✕ para quitar) y la consulta SQL para pgAdmin.
 - *Cálculos*: cada columna con explicación, fórmula estilo Excel, **ejemplo con los valores de un ítem**, qué
   usa y dónde se usa.
 
-**Exportar a Excel:** guarda lo que se ve (filtros y orden) con el formato del Excel final (SUBTOTAL en la fila 1,
+**Exportar a Excel:** guarda solo lo filtrado (valores marcados y orden actual; los filtros quedan anotados en EXPLICACIÓN COLORES y las empresas marcadas en el nombre del archivo) con el formato del Excel final (SUBTOTAL en la fila 1,
 colores, grupos, anclado hasta `ANT.`, hoja EXPLICACIÓN COLORES con la fecha de los datos).
 
 **Excel de validación:** las 24 columnas que en el Excel original son fórmulas van como fórmulas de Excel, más las
 hojas VALIDACIÓN (OK / DIF) y VALORES PROGRAMA. Prueba del 13/11/2026 (5,723 ítems): 21 columnas iguales; las 73
 diferencias son de `REDONDEA.PAR` en Excel, que da 2 unidades más por su redondeo interno.
 
-**Pendientes del v1:** quitar el `ROUND(…, 2)` de costos y DLT promedio en `SQL_ITEMS`; CV/ADU con 2 decimales en
+**Pendientes del v1:** quitar el `ROUND(…, 2)` de costos y DLT promedio en `consulta_principal.sql`; CV/ADU con 2 decimales en
 `ddmrp_ventas_picos` (28 ítems con CV en 0.50 / 1.00); observaciones de las fórmulas del Excel (MESES X PEDIR
 PARA PISO con stock de sobra, zonas con ADU BASE y ADU 90 DÍAS, casos "E" / #¡VALOR!); guardar tabla en el DWH
 cuando se dé por lista.
@@ -382,12 +397,13 @@ C:\Users\plituma\Documents\Scripts\.venv\Scripts\python.exe consolidado_v1\ddmrp
 |---|---|
 | Agregar o mover una columna | `SQL_DDMRP` o `COLUMNAS_CALCULADAS` en `master_llantas.py` (o `llantas_mes.py`), y luego `DROP TABLE core.ddmrp_llantas;` (o `core.ddmrp_llantas_mes`) |
 | Agregar una fórmula | Un bloque `SQL_…` y una línea en `PASOS` (si no está en `PASOS`, no se calcula) |
-| Cambiar una fórmula del consolidado v1 | `consolidado_v1\formulas_ddmrp_v1.sql` y botón *Actualizar datos* |
-| Cambiar columnas, grupos, colores o filtros de la ventana v1 | sección 3 de `consolidado_v1\ddmrp_consolidado_v1.py` |
+| Cambiar una fórmula del consolidado v1 | `consolidado_v1\grupos\<grupo>\formulas.sql` y botón *Solo recalcular* |
+| Cambiar columnas, grupos, colores o filtros de la ventana v1 | `consolidado_v1\grupos\<grupo>\grupo.py` (y `consulta_principal.sql`) |
+| Agregar un grupo de producto al v1 (ej. HERRAMIENTAS) | copiar una carpeta de `consolidado_v1\grupos`, ajustar sus 3 archivos y agregarla en `GRUPOS_PRODUCTO` de `ddmrp_consolidado_v1.py` |
 | Cambiar qué columnas toma el consolidado de cada modelo | lista `COLUMNAS` en `ddmrp_consolidado.py` |
 | Agregar una homologación | vista de ventas · `HOMOLOGACIONES` en ventas_picos · `ddmrp_bodega.py` · pasos `[H1]`/`[H2]` del master |
 | Cambiar días, factores o umbral | `core.ddmrp_parametros` |
-| Agregar un proveedor con DLT | cargar sus tiempos en `core.ddmrp_proveedores_dlt` |
+| Agregar, quitar o cambiar un proveedor con DLT | botón *⏱ Tiempos DLT* del consolidado v1 (tabla `core.ddmrp_proveedores_dlt`) |
 | Cambiar el formato de un Excel | bloques de configuración al inicio de `export_excel_llantas.py` / `_llantas_mes.py` / `_consolidado.py` |
 | Agregar un reporte al .bat | `call :run_step "NOMBRE" "archivo.py" \|\| goto :fin_error` en la opción que corresponda |
 

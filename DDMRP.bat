@@ -6,15 +6,13 @@ setlocal EnableExtensions DisableDelayedExpansion
 :: ============================================================
 
 :: ------------------- CONFIGURACION -------------------
-:: Carpeta donde esta este .bat = raiz del proyecto, sin barra final
-set "SCRIPTS_DIR=%~dp0"
-if "%SCRIPTS_DIR:~-1%"=="\" set "SCRIPTS_DIR=%SCRIPTS_DIR:~0,-1%"
+set "SCRIPTS_DIR=C:\Users\plituma\Documents\Scripts\DDMRP"
 set "LOG_DIR=%SCRIPTS_DIR%\logs"
 set "LOG_FILE=%LOG_DIR%\log_actualizacion_ddmrp.txt"
 set "STEP_LOG=%LOG_DIR%\_ultimo_paso.txt"
 
 :: Si Python no esta en el PATH o usas un venv, pon la ruta completa, ej:
-:: set "PYTHON=C:\ruta\a\tu\venv\Scripts\python.exe"
+:: set "PYTHON=C:\Users\plituma\AppData\Local\Programs\Python\Python312\python.exe"
 set "PYTHON="
 
 :: 1 = pausar si hay error, uso manual.  0 = no pausar, Programador de tareas
@@ -34,7 +32,7 @@ if not exist "%LOG_DIR%" mkdir "%LOG_DIR%"
 if not defined PYTHON if exist "%SCRIPTS_DIR%\venv\Scripts\python.exe"  set "PYTHON=%SCRIPTS_DIR%\venv\Scripts\python.exe"
 if not defined PYTHON if exist "%SCRIPTS_DIR%\.venv\Scripts\python.exe" set "PYTHON=%SCRIPTS_DIR%\.venv\Scripts\python.exe"
 if not defined PYTHON if exist "%SCRIPTS_DIR%\env\Scripts\python.exe"   set "PYTHON=%SCRIPTS_DIR%\env\Scripts\python.exe"
-:: Entorno virtual una carpeta arriba del proyecto
+:: Entorno virtual una carpeta arriba, ej: C:\Users\plituma\Documents\Scripts\venv
 for %%P in ("%SCRIPTS_DIR%\..") do set "PARENT_DIR=%%~fP"
 if not defined PYTHON if exist "%PARENT_DIR%\venv\Scripts\python.exe"  set "PYTHON=%PARENT_DIR%\venv\Scripts\python.exe"
 if not defined PYTHON if exist "%PARENT_DIR%\.venv\Scripts\python.exe" set "PYTHON=%PARENT_DIR%\.venv\Scripts\python.exe"

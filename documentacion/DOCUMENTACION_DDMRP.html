@@ -394,6 +394,7 @@ footer { color: var(--muted); font-size: 12.5px; text-align: center; margin-top:
     <a href="#ejemplo">Ver un ejemplo</a>
     <a href="#master">Todas las fórmulas</a>
     <a href="#pendientes">Pendientes</a>
+    <a href="DOCUMENTACION_VERSIONES_DDMRP.html">Las 4 versiones, fórmula por fórmula</a>
   </div>
 </header>
 
@@ -896,7 +897,7 @@ Menos de 3 tramos o sin venta → no medible (CV 0)</div>
 
   <!-- 4 DLT -->
   <div class="rcard" id="r-dlt">
-    <div class="rcard-head"><span class="file">ddmrp_proveedores_dlt.py</span><span class="arrow">→</span><span class="table">core.ddmrp_proveedores_dlt</span><span class="tag">tabla cargada a mano · 29 proveedores</span></div>
+    <div class="rcard-head"><span class="file">ddmrp_proveedores_dlt.py</span><span class="arrow">→</span><span class="table">core.ddmrp_proveedores_dlt</span><span class="tag">tabla cargada a mano · 29 proveedores · se edita con el botón Tiempos DLT del consolidado v1</span></div>
     <div class="rcard-body">
       <dl class="io">
         <dt>Qué hace</dt><dd>Con los tiempos de cada proveedor (cargados a mano) calcula dos DLT y avisa si falta producción, tránsito o aduana.</dd>
@@ -1308,29 +1309,34 @@ COMMIT;</code></pre>
 
   <div class="table-wrap"><table>
     <tr><th>Archivo</th><th>Qué tiene</th></tr>
-    <tr><td><code>ddmrp_consolidado_v1.py</code></td><td>Se ejecuta este. Filtros del DDMRP, consulta de datos de origen (<code>SQL_ITEMS</code>), columnas del reporte en el orden del Excel, grupos, columnas ocultas, colores de fila, indicadores, filtros de la ventana y las 24 fórmulas de Excel del botón <em>Excel de validación</em> (<code>FORMULAS_EXCEL_VALIDACION</code>).</td></tr>
-    <tr><td><code>formulas_ddmrp_v1.sql</code></td><td><strong>Todas las fórmulas</strong> (62, en 11 pasos), una por columna. <strong>Aquí se cambia un cálculo.</strong></td></tr>
+    <tr><td><code>ddmrp_consolidado_v1.py</code></td><td>Se ejecuta este. Lista de grupos de producto (<code>GRUPOS_PRODUCTO</code>: una pestaña por grupo), las tablas resumen (las de <code>master_llantas.py</code>, en el mismo orden) y el programa.</td></tr>
+    <tr><td><code>grupos\&lt;grupo&gt;\grupo.py</code></td><td>Uno por grupo (LLANTAS, LUBRICANTES, HERRAMIENTAS…): nombre de las tarjetas de filtros, columnas del reporte en orden, grupos de columnas, ocultas, colores de fila, indicadores, filtros de la ventana, nombre del Excel y las fórmulas de Excel del botón <em>Excel de validación</em>.</td></tr>
+    <tr><td><code>grupos\&lt;grupo&gt;\consulta_principal.sql</code></td><td>La consulta de los datos de origen del grupo (sin cálculos). Es una <strong>consulta normal</strong>: se copia y se ejecuta tal cual en pgAdmin. <strong>Su WHERE dice qué ítems entran</strong> (por ejemplo <code>b.dit_grupo IN ('LUBRICANTES')</code>); cada condición sale como tarjeta de "Filtros fijos" y en el embudo. Cada grupo puede tener sus propias columnas (por ejemplo RIN o SERIE solo en llantas; LUBRICANTES tiene 16 datos propios, de APLICACION a ESTRATEGIA PRODUCCION, después de ANT. en el grupo abierto DATOS DEL LUBRICANTE; MARCA y DISEÑO siempre visibles; HERRAMIENTAS no tiene RIN, SERIE, ANCHO ni DISEÑO y tiene 13 datos propios, de UNIDADES EMPAQUE a PARTIDA ARANCELARIA, después de ANT. en el grupo abierto DATOS DE LA HERRAMIENTA; MARCA siempre visible). La columna GRUPO (<code>dit_grupo</code>) se muestra como <strong>LÍNEA NEGOCIO</strong> en las 3 pestañas y en el Excel (<code>NOMBRES_ENCABEZADO</code> en <code>grupo.py</code>); por dentro sigue siendo GRUPO porque las fórmulas la usan así. Cada nombre de columna (<code>AS "..."</code>) va <strong>una sola vez</strong>: si se repite, las fórmulas dan error <em>column reference ... is ambiguous</em>.</td></tr>
+    <tr><td><code>grupos\&lt;grupo&gt;\formulas.sql</code></td><td><strong>Todas las fórmulas</strong> del grupo (llantas: 62, en 11 pasos), una por columna. <strong>Aquí se cambia un cálculo.</strong></td></tr>
     <tr><td><code>ddmrp_v1_motor.py</code></td><td>Lee el .sql y arma una consulta de solo lectura: <code>WITH paso_0 AS MATERIALIZED (…), paso_1 AS MATERIALIZED (…) … SELECT</code>. Cambia <code>PAR(x)</code> por la fórmula de REDONDEA.PAR. No se toca.</td></tr>
     <tr><td><code>ddmrp_v1_ventana.py</code></td><td>La ventana (Qt / PySide6). Solo cómo se muestra.</td></tr>
     <tr><td><code>ddmrp_v1_legible.py</code></td><td>Pestaña Cálculos: muestra cada fórmula del .sql como fórmula de Excel (<code>SI</code>, <code>Y</code>, <code>MAX</code>, <code>REDONDEA.PAR</code>, <code>[COLUMNA]</code>). Solo muestra, no calcula.</td></tr>
     <tr><td><code>ddmrp_v1_excel.py</code></td><td>Botones <em>Exportar a Excel</em> y <em>Excel de validación</em>.</td></tr>
+    <tr><td><code>ddmrp_v1_dlt.py</code></td><td>Botón <em>Tiempos DLT</em>: ver y editar <code>core.ddmrp_proveedores_dlt</code> (lo único que el v1 escribe, y solo al dar <em>Guardar</em>).</td></tr>
   </table></div>
 
   <div class="grid g2" style="margin-top:12px">
     <div class="card">
       <div class="k">Cómo cambiar una fórmula</div>
       <ol>
-        <li>Abrir <code>formulas_ddmrp_v1.sql</code>. Cada paso empieza con <code>-- @PASO n · TÍTULO</code>; cada fórmula termina en <code>AS "COLUMNA",</code>. Las líneas con <code>--</code> son la explicación.</li>
+        <li>Abrir <code>grupos\&lt;grupo&gt;\formulas.sql</code> (por ejemplo <code>grupos\llantas\formulas.sql</code>). Cada paso empieza con <code>-- @PASO n · TÍTULO</code>; cada fórmula termina en <code>AS "COLUMNA",</code>. Las líneas con <code>--</code> son la explicación.</li>
         <li>Cambiar solo la fórmula de esa columna. Una fórmula puede usar las columnas de los pasos <strong>anteriores</strong>. El diccionario Excel → SQL está al inicio del archivo.</li>
-        <li>En la ventana, botón <strong>⟳ Actualizar datos</strong>: vuelve a leer los datos y las fórmulas, sin cerrar el programa. Si hay un error, lo dice con el número de línea y deja los datos de antes.</li>
+        <li>En la ventana, botón <strong>Solo recalcular</strong>: vuelve a leer los datos y las fórmulas, sin cerrar el programa. Si hay un error, lo dice con el número de línea y deja los datos de antes.</li>
       </ol>
       <p class="muted">Se calcula con <strong>todos los decimales</strong>; solo se redondea donde la fórmula lo dice. El selector <em>Decimales</em> (2 · 4 · Todos) solo cambia cómo se ve.</p>
     </div>
     <div class="card">
       <div class="k">La ventana</div>
       <ul>
-        <li><strong>Barra de arriba</strong>: <em>DATOS AL</em> (fecha y hora de la lectura), botón <em>Actualizar datos</em> y los filtros fijos.</li>
-        <li><strong>Datos del ítem</strong>: indicadores (ítems mostrados, ítems con pedido a piso, PEDIDO AJUSTADO DDMRP, PEDIDO AJUSTADO DDMRP JP, PEDIDO SUGERIDO AJUSTADO A PISO), buscador, 8 filtros (los activos en amarillo), columnas ancladas hasta <code>ANT.</code>, grupos <code>[+]</code>/<code>[-]</code> como en Excel, colores de fila y clic en el encabezado para ordenar.</li>
+        <li><strong>Arriba, una pestaña por grupo de producto</strong> (LLANTAS, LUBRICANTES, HERRAMIENTAS…). Cada grupo se lee la primera vez que se abre.</li>
+        <li>Arriba a la derecha, <strong>⏱ Tiempos DLT</strong>: la tabla <code>core.ddmrp_proveedores_dlt</code> (se llena a mano). Se pueden agregar filas, quitar filas y cambiar los tiempos; muestra el nombre del proveedor y el DLT MAX / MIN en vivo, y marca filas nuevas, celdas cambiadas, producción / tránsito / aduana en 0 y empresa + proveedor repetidos (no deja guardar repetidos). <strong>Guardar en el DWH</strong> pide confirmación con la lista de cambios, guarda todo en una transacción, recalcula DLT MAX / MIN con la fórmula de <code>ddmrp_proveedores_dlt.py</code> y recalcula la pestaña abierta (las otras al volver a ellas).</li>
+        <li><strong>Barra de cada grupo</strong>: <em>DATOS AL</em> (fecha y hora de la lectura), <strong>⟳ Actualizar todo</strong> (corre las 7 tablas resumen en el orden de <code>master_llantas.py</code>, 1 a 2 minutos, y luego recalcula; las otras pestañas abiertas se recalculan al volver a ellas), <strong>Solo recalcular</strong> (relee datos y fórmulas) y los filtros fijos.</li>
+        <li><strong>Datos del ítem</strong>: indicadores (ítems mostrados, ítems con pedido a piso, PEDIDO AJUSTADO DDMRP, PEDIDO AJUSTADO DDMRP JP, PEDIDO SUGERIDO AJUSTADO A PISO), buscador, 8 filtros de <strong>selección múltiple</strong> (clic y se marcan uno o varios valores con casillas; el buscador de la lista + Enter marca todos los que coinciden; los activos en amarillo), columnas ancladas hasta <code>ANT.</code>, grupos <code>[+]</code>/<code>[-]</code> como en Excel, colores de fila y clic en el encabezado para ordenar.</li>
         <li><strong>Filtros</strong>: cuántos ítems deja cada filtro fijo, los filtros puestos (✕ para quitarlos) y la consulta SQL completa para copiar a pgAdmin.</li>
         <li><strong>Cálculos</strong>: cada columna con su explicación, su fórmula al estilo Excel, un <strong>ejemplo con los valores de un ítem</strong>, qué columnas usa y dónde se usa.</li>
       </ul>
@@ -1340,7 +1346,7 @@ COMMIT;</code></pre>
   <div class="grid g2" style="margin-top:12px">
     <div class="card">
       <div class="k">Exportar a Excel</div>
-      <p>Guarda lo que se ve (filtros y orden actuales) con el formato del Excel final: fila 1 con SUBTOTAL, colores, formatos, grupos, columnas ancladas hasta <code>ANT.</code> y hoja EXPLICACIÓN COLORES con la fecha de los datos. Los números van con todos los decimales.</p>
+      <p>Guarda <strong>solo lo filtrado</strong> (todos los valores marcados en los filtros, en el orden actual) con el formato del Excel final: fila 1 con SUBTOTAL, colores, formatos, grupos, columnas ancladas hasta <code>ANT.</code> y hoja EXPLICACIÓN COLORES con la fecha de los datos y los <strong>filtros aplicados</strong>. El nombre del archivo lleva las empresas marcadas (o TODAS). Los números van con todos los decimales.</p>
     </div>
     <div class="card">
       <div class="k">Excel de validación</div>
@@ -1350,7 +1356,7 @@ COMMIT;</code></pre>
 
   <div class="note warn"><strong>Pendientes del v1</strong> (por confirmar):
     <ul>
-      <li>Quitar el <code>ROUND(…, 2)</code> de los costos y del DLT promedio de proveedor en <code>SQL_ITEMS</code>.</li>
+      <li>Quitar el <code>ROUND(…, 2)</code> de los costos y del DLT promedio de proveedor en <code>consulta_principal.sql</code>.</li>
       <li><code>ddmrp_ventas_picos</code> guarda CV y ADU con 2 decimales: cambia el VF de 28 ítems con CV justo en 0.50 / 1.00.</li>
       <li>Fórmulas del Excel: MESES X PEDIR PARA PISO da el piso completo aunque sobre stock; las zonas mezclan ADU BASE (roja y amarilla) y ADU 90 DÍAS (verde); casos "E" / #¡VALOR!.</li>
       <li>Todavía no guarda una tabla en el DWH: se hará cuando se dé por lista.</li>
@@ -1460,14 +1466,15 @@ C:\Users\plituma\Documents\Scripts\.venv\Scripts\python.exe consolidado_v1\ddmrp
   <div class="table-wrap"><table>
     <tr><th>Quiero…</th><th>Dónde</th></tr>
     <tr><td>Agregar o mover una columna</td><td><code>SQL_DDMRP</code> o <code>COLUMNAS_CALCULADAS</code> en <code>master_llantas.py</code> (o <code>llantas_mes.py</code>), y luego <code>DROP TABLE core.ddmrp_llantas;</code> (o <code>core.ddmrp_llantas_mes</code>)</td></tr>
-    <tr><td>Cambiar una fórmula del consolidado v1</td><td><code>consolidado_v1\formulas_ddmrp_v1.sql</code> y botón <em>Actualizar datos</em></td></tr>
-    <tr><td>Cambiar las columnas, grupos, colores o filtros de la ventana v1</td><td>Sección 3 de <code>consolidado_v1\ddmrp_consolidado_v1.py</code></td></tr>
+    <tr><td>Cambiar una fórmula del consolidado v1</td><td><code>consolidado_v1\grupos\&lt;grupo&gt;\formulas.sql</code> y botón <em>Solo recalcular</em></td></tr>
+    <tr><td>Cambiar las columnas, grupos, colores o filtros de la ventana v1</td><td><code>consolidado_v1\grupos\&lt;grupo&gt;\grupo.py</code> (y sus datos de origen en <code>consulta_principal.sql</code>)</td></tr>
+    <tr><td>Agregar un grupo de producto al v1 (por ejemplo HERRAMIENTAS)</td><td>Copiar una carpeta de <code>consolidado_v1\grupos</code>, ajustar sus 3 archivos y agregar su nombre en <code>GRUPOS_PRODUCTO</code> de <code>ddmrp_consolidado_v1.py</code></td></tr>
     <tr><td>Cambiar qué columnas toma el consolidado de cada modelo</td><td>Lista <code>COLUMNAS</code> en <code>ddmrp_consolidado.py</code></td></tr>
     <tr><td>Agregar un reporte al .bat</td><td>Una línea <code>call :run_step "NOMBRE" "archivo.py" || goto :fin_error</code> en la opción que corresponda</td></tr>
     <tr><td>Agregar una fórmula</td><td>Un bloque <code>SQL_…</code> y una línea en <code>PASOS</code> (si no está en <code>PASOS</code>, no se calcula)</td></tr>
     <tr><td>Agregar una homologación</td><td>Vista de ventas · <code>HOMOLOGACIONES</code> en ventas_picos · <code>ddmrp_bodega.py</code> · pasos <code>[H1]</code> / <code>[H2]</code> del master</td></tr>
     <tr><td>Cambiar días, factores o umbral</td><td><code>core.ddmrp_parametros</code></td></tr>
-    <tr><td>Agregar un proveedor con DLT</td><td>Cargar sus tiempos en <code>core.ddmrp_proveedores_dlt</code></td></tr>
+    <tr><td>Agregar, quitar o cambiar un proveedor con DLT</td><td>Botón <em>⏱ Tiempos DLT</em> del consolidado v1 (tabla <code>core.ddmrp_proveedores_dlt</code>)</td></tr>
     <tr><td>Cambiar el formato del Excel</td><td>Bloques de configuración al inicio de <code>export_excel_llantas.py</code> (o <code>export_excel_llantas_mes.py</code> / <code>export_excel_consolidado.py</code>)</td></tr>
   </table></div>
 

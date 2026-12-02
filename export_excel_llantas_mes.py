@@ -11,11 +11,7 @@ import pandas as pd
 from openpyxl.styles import Alignment, PatternFill
 from openpyxl.utils import get_column_letter
 
-# Raíz del proyecto = carpeta donde está este script (DDMRP_consolidado)
-RAIZ_PROYECTO = Path(__file__).resolve().parent
-# config.py puede estar en la raíz o dentro de la carpeta "conection"
-sys.path.insert(0, str(RAIZ_PROYECTO))
-sys.path.insert(0, str(RAIZ_PROYECTO / "conection"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config import get_engine_postgres_dwh
 
 # --- 1. CONSULTA SQL ---
@@ -29,9 +25,7 @@ select * from core.ddmrp_llantas_mes;
 MARCAS  = "NEUMATICOS"
 EMPRESA = "TODAS"
 HOY     = date.today().strftime("%d-%m-%Y")
-# Carpeta "REPORTES DDMRP" en la raíz del proyecto (se crea sola si no existe)
-CARPETA_REPORTES = RAIZ_PROYECTO / "REPORTES DDMRP"
-CARPETA = CARPETA_REPORTES / HOY
+CARPETA = Path(r"C:\Users\plituma\Documents\Scripts\DDMRP\REPORTES DDMRP") / HOY
 output_file = CARPETA / f"Reporte de Pedidos Mensualizado ({MARCAS}) ({EMPRESA}) ({HOY}).xlsx"
 
 # --- 3. COLUMNAS (nombres en core.ddmrp_llantas_mes) ---

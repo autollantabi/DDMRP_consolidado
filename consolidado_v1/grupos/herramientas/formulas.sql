@@ -1,5 +1,5 @@
 -- =============================================================================
--- DDMRP CONSOLIDADO v1 - FÓRMULAS
+-- DDMRP CONSOLIDADO v1 - FÓRMULAS · HERRAMIENTAS  (por ahora, las mismas de LLANTAS)
 -- =============================================================================
 -- Aquí están TODOS los cálculos del reporte, uno por columna, en el orden en que se hacen.
 -- Para corregir una fórmula se cambia solo la línea (o líneas) de esa columna.
@@ -16,7 +16,7 @@
 --   - Cada fórmula termina en  AS "NOMBRE DE LA COLUMNA",   (con coma al final).
 --   - Una columna puede volver a calcularse en un paso posterior (se reemplaza).
 --   - Se calcula con TODOS los decimales. Solo se redondea donde la fórmula lo dice.
---   - Una columna nueva se muestra en el reporte si se agrega a COLUMNAS_REPORTE en ddmrp_consolidado_v1.py.
+--   - Una columna nueva se muestra en el reporte si se agrega a COLUMNAS_REPORTE en grupo.py (en esta misma carpeta).
 --   - Las columnas que empiezan con _ son auxiliares (se usan en otras fórmulas, no se muestran).
 --   - Vacío (NULL) en los PEDIDOS y en MESES X PEDIR PARA PISO = lo que en Excel sale como "E".
 --
@@ -32,7 +32,7 @@
 --   REDONDEA.PAR(x)                 PAR(x)        (al par siguiente alejándose del cero: 7.3 -> 8)
 --   <> (distinto)                   <>
 --
--- Origen de los datos: ver la consulta SQL_ITEMS en ddmrp_consolidado_v1.py (o la pestaña Filtros).
+-- Origen de los datos: ver consulta_principal.sql (en esta misma carpeta) (o la pestaña Filtros).
 -- Los parámetros salen de core.ddmrp_parametros (ddmrp_id = número del parámetro).
 -- =============================================================================
 

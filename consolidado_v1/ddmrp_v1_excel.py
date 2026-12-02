@@ -139,14 +139,17 @@ def _valor(v):
     return v
 
 
-def exportar(ruta, df, color_fila, colores_fila, grupos, ocultas, ancla=None, fecha_datos=None, formulas_excel=None):
+def exportar(ruta, df, color_fila, colores_fila, grupos, ocultas, ancla=None, fecha_datos=None, formulas_excel=None,
+             filtros_aplicados=(), nombres_encabezado=None):
     """Guarda df (las filas y columnas a exportar, en orden) en ruta.
        color_fila:   nombre del color de cada fila ("" = sin color), mismo índice que df
        colores_fila: [(nombre, "#RRGGBB", explicación, condición)] (de ddmrp_consolidado_v1.py)
        grupos:       [{"nombre", "columnas", "abierto"}] (estado actual de la ventana)
        ocultas:      columnas ocultas sin grupo
        ancla:        última columna anclada (Inmovilizar paneles): no se mueve al desplazarse a la derecha
-       formulas_excel: {columna: fórmula de Excel con [COLUMNA]} -> Excel de validación (ver arriba)"""
+       formulas_excel: {columna: fórmula de Excel con [COLUMNA]} -> Excel de validación (ver arriba)
+       filtros_aplicados: filtros puestos en la ventana (texto); se anotan en la hoja EXPLICACIÓN COLORES
+       nombres_encabezado: {columna: nombre que se muestra en el encabezado} (ej. GRUPO -> LÍNEA NEGOCIO)"""
     columnas = list(df.columns)
     pos = {c: i + 1 for i, c in enumerate(columnas)}
     formulas_excel = {c: f for c, f in (formulas_excel or {}).items() if c in pos}
@@ -165,7 +168,7 @@ def exportar(ruta, df, color_fila, colores_fila, grupos, ocultas, ancla=None, fe
             letra = get_column_letter(pos[col])
             ws.cell(1, pos[col], f"=SUBTOTAL(109,{letra}3:{letra}{ultima_fila})")
     for col, i in pos.items():
-        celda = ws.cell(2, i, col)
+        celda = ws.cell(2, i, (nombres_encabezado or {}).get(col, col))
         celda.alignment = Alignment(wrap_text=True, vertical="center")
     ws.row_dimensions[2].height = ALTO_ENCABEZADO
 
@@ -219,6 +222,10 @@ def exportar(ruta, df, color_fila, colores_fila, grupos, ocultas, ancla=None, fe
     fecha = f"datos al {fecha_datos:%d/%m/%Y %H:%M:%S}  ·  " if fecha_datos else ""
     hoja.cell(len(colores_fila) + 3, 1, f"DDMRP Consolidado v1  ·  {fecha}exportado el {dt.datetime.now():%d/%m/%Y %H:%M}"
               ).font = Font(italic=True, color="595959")
+    fila = len(colores_fila) + 5
+    hoja.cell(fila, 1, f"FILTROS APLICADOS ({len(df):,} ítems exportados):").font = Font(bold=True)
+    for k, linea in enumerate(filtros_aplicados or ["Ninguno: se exportaron todos los ítems"], start=1):
+        hoja.cell(fila + k, 1, "   " + linea)
 
     if formulas_excel:
         _hojas_validacion(wb, df, list(formulas_excel), pos, ultima_fila)

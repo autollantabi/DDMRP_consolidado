@@ -2,10 +2,19 @@
 # Ventana del DDMRP consolidado v1 (la usa ddmrp_consolidado_v1.py).  Hecha con Qt (PySide6).
 #
 # Aquí solo está CÓMO SE MUESTRA. Los datos, filtros, columnas, grupos, colores de fila,
-# indicadores y fórmulas se configuran en ddmrp_consolidado_v1.py y formulas_ddmrp_v1.sql.
+# indicadores y fórmulas se configuran en la carpeta de cada grupo (grupos\<grupo>\grupo.py,
+# consulta_principal.sql y formulas.sql).
 #
-#   Barra de título   nombre del reporte, "DATOS AL" (fecha y hora en que se leyeron los datos), botón
-#                     "Actualizar datos" (vuelve a leer datos y fórmulas) y filtros fijos del DDMRP (tarjetas)
+#   VentanaGrupos     la ventana: una pestaña por grupo de producto (LLANTAS, LUBRICANTES, ...).
+#                     Cada grupo se lee la primera vez que se abre su pestaña.
+#                     Arriba a la derecha, el botón "Tiempos DLT" abre la tabla de tiempos DLT por proveedor
+#                     (ddmrp_v1_dlt.py) y, si se guardan cambios, recalcula las pestañas.
+#   VentanaDDMRP      lo que hay dentro de cada pestaña de grupo (lo de abajo)
+# (La versión anterior, con tkinter, quedó como respaldo en ddmrp_v1_ventana_tk.py.)
+#
+#   Barra de título   nombre del reporte, "DATOS AL" (fecha y hora en que se leyeron los datos), botones
+#                     "Actualizar todo" (corre las tablas resumen y recalcula) y "Solo recalcular" (vuelve a
+#                     leer datos y fórmulas), y filtros fijos del DDMRP (tarjetas)
 #   Pestañas:
 #     Datos del ítem  indicadores, filtros, botones Exportar a Excel y Excel de validación (las columnas
 #                     con fórmula en el Excel original van como fórmulas de Excel y se comparan con el
@@ -14,7 +23,7 @@
 #                     columnas hasta la anclada no se mueven al desplazarse a la derecha y las dos
 #                     partes de la tabla bajan juntas con UNA sola barra; clic en un encabezado para ordenar)
 #     Filtros         cuántos ítems deja cada filtro del DDMRP, filtros aplicados y la consulta SQL
-#     Cálculos        todas las fórmulas (de formulas_ddmrp_v1.sql), en el orden en que se calculan
+#     Cálculos        todas las fórmulas (de formulas.sql del grupo), en el orden en que se calculan
 # =============================================================================
 import datetime as dt
 import os
@@ -30,7 +39,7 @@ from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QGuiApplication,
                            QSyntaxHighlighter, QTextCharFormat)
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QCompleter, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
-    QHeaderView, QLabel, QLayout, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
+    QHeaderView, QLabel, QLayout, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
     QSizePolicy, QSplitter, QTableView, QTableWidget, QTableWidgetItem, QTabWidget, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget,
 )
@@ -40,7 +49,7 @@ import ddmrp_v1_legible
 
 # ----------------------------------------------------------------------------- diseño
 TITULO_VENTANA = "DDMRP Consolidado v1"
-TITULO         = "DDMRP CONSOLIDADO · LLANTAS"
+TITULO         = "DDMRP CONSOLIDADO · {grupo}"
 AZUL_OSCURO    = "#1F3864"     # barra de título
 AZUL           = "#2F5597"     # acentos (borde de indicadores, pestaña activa, selección)
 AZUL_CLARO     = "#DDEBF7"     # encabezado de la tabla
@@ -60,10 +69,12 @@ DECIMALES      = 2             # los números se muestran con 2 decimales (se or
 TODAS          = "(Todas)"
 VACIO          = "(Vacío)"         # en los filtros: los ítems sin valor en esa columna
 MAX_PARTE_FIJA = 0.6           # la parte anclada ocupa como máximo este % del ancho (si no, tiene su barra)
+TEXTO_ACTUALIZAR  = "⟳  Actualizar todo"
+TEXTO_RECALCULAR  = "Solo recalcular"
 ALTO_BARRA_GRUPOS = 22         # franja de arriba de los encabezados con los botones + / - de los grupos
-CARPETA_REPORTES  = Path(__file__).resolve().parent.parent / "REPORTES DDMRP"   # Exportar a Excel
-NOMBRE_EXCEL      = "Reporte de Pedidos Consolidado v1 (NEUMATICOS) (TODAS) ({fecha}).xlsx"
-NOMBRE_VALIDACION = "Validacion formulas Excel vs programa - DDMRP Consolidado v1 ({fecha}).xlsx"
+CARPETA_REPORTES  = Path(r"C:\Users\plituma\Documents\Scripts\DDMRP\REPORTES DDMRP")   # Exportar a Excel
+NOMBRE_EXCEL      = "Reporte de Pedidos Consolidado v1 ({grupo}) ({empresas}) ({fecha}).xlsx"
+NOMBRE_VALIDACION = "Validacion formulas Excel vs programa - DDMRP Consolidado v1 ({grupo}) ({fecha}).xlsx"
 
 OPCIONES_DECIMALES = ["2", "4", "Todos"]   # selector "Decimales" de la ventana
 
@@ -169,6 +180,30 @@ QTreeWidget {{ background: white; border: 1px solid {BORDE}; }}
 QTreeWidget::item {{ padding: 3px 2px; }}
 QTreeWidget::item:selected {{ background: {AZUL}; color: white; }}
 QToolTip {{ background: white; color: #1F1F1F; border: 1px solid {BORDE}; padding: 4px; }}
+QTabWidget#grupos {{ background: #16294A; }}
+QTabWidget#grupos::pane {{ border: none; top: 0; background: {FONDO}; }}
+QTabWidget#grupos > QTabBar::tab {{ background: #16294A; color: #BDD7EE; border: none; margin: 6px 2px 0 0;
+                                    padding: 8px 30px; font-size: 10.5pt; font-weight: bold;
+                                    border-top-left-radius: 6px; border-top-right-radius: 6px; }}
+QTabWidget#grupos > QTabBar::tab:first {{ margin-left: 12px; }}
+QTabWidget#grupos > QTabBar::tab:selected {{ background: {AZUL_OSCURO}; color: white; }}
+QTabWidget#grupos > QTabBar::tab:!selected:hover {{ background: #23406F; color: white; }}
+QPushButton#recalcular {{ background: transparent; color: white; border: 1px solid #8EA9DB; padding: 6px 14px; }}
+QPushButton#recalcular:hover {{ background: #2F5597; }}
+QPushButton#recalcular:disabled {{ color: #8EA9DB; border-color: #4A5F86; }}
+QLabel#cargando {{ font-size: 12pt; color: {GRIS_TEXTO}; }}
+QPushButton#botonDLT {{ background: {AZUL}; color: white; border: none; padding: 6px 16px;
+                       margin: 6px 12px 2px 0; }}
+QPushButton#botonDLT:hover {{ background: {AZUL_OSCURO}; }}
+QPushButton#botonDLT:disabled {{ background: #BFBFBF; color: #595959; }}
+QPushButton#filtro {{ text-align: left; padding: 4px 24px 4px 8px; border: 1px solid #C8CFDA; border-radius: 4px;
+                     background: white; font-weight: normal; min-height: 20px; }}
+QPushButton#filtro:hover {{ border-color: {AZUL}; background: white; }}
+QPushButton#filtro[activo="true"] {{ background: #FFF8E1; border: 2px solid #F1C232; }}
+QLabel#flecha {{ color: {GRIS_TEXTO}; background: transparent; }}
+QFrame#popupFiltro {{ background: white; border: 1px solid #9DB4D8; border-radius: 6px; }}
+QFrame#popupFiltro QListWidget {{ border: 1px solid {BORDE}; }}
+QFrame#popupFiltro QListWidget::item {{ padding: 2px; }}
 """
 
 
@@ -490,7 +525,8 @@ class FranjaGrupos(QWidget):
 
     def paintEvent(self, _):
         """Grupo abierto = línea sobre sus columnas que termina en un botón [-]; grupo cerrado = botón [+].
-        El botón va sobre la columna que sigue al grupo."""
+        El botón va sobre la columna que sigue al grupo. Si dos grupos quedan seguidos (sus botones caerían en el
+        mismo sitio), el botón del segundo va a la derecha del primero, para que cada clic abra su grupo."""
         v, encabezado = self.v, self.vista.horizontalHeader()
         posicion = {}
         for col in self.columnas_tabla:
@@ -506,6 +542,7 @@ class FranjaGrupos(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         y = ALTO_BARRA_GRUPOS // 2
         p.setPen(QPen(QColor("#7F7F7F"), 1))
+        usados = []                                                   # posiciones de botones ya puestos
         for g in v.grupos:
             if g["columnas"][0] not in self.columnas_tabla:
                 continue
@@ -518,6 +555,9 @@ class FranjaGrupos(QWidget):
                 xb = posicion[propias[-1]][1] - 10
             else:
                 xb = fin - 10
+            while any(abs(xb - u) < 16 for u in usados):              # grupos seguidos: uno al lado del otro
+                xb += 16
+            usados.append(xb)
             if g["abierto"] and propias:
                 x0 = posicion[propias[0]][0] + 3
                 p.drawLine(x0, y, xb - 7, y)
@@ -565,33 +605,184 @@ class MarcoTabla(QFrame):
         self.al_cambiar()
 
 
+class FiltroMultiple(QPushButton):
+    """Filtro de una columna: al hacer clic abre una lista con casillas para elegir UNO O VARIOS valores.
+    Sin nada marcado = (Todas). Arriba tiene un buscador: Enter marca todos los valores que coinciden."""
+
+    def __init__(self, columna, al_cambiar, titulo=None):
+        super().__init__()
+        self.setObjectName("filtro")
+        self.columna, self.al_cambiar = columna, al_cambiar
+        self.titulo = titulo or columna                 # nombre que se muestra (etiqueta del filtro)
+        self.valores, self.elegidos = [], []            # valores de la lista / marcados (en el orden en que se marcaron)
+        self.popup, self._llenando = None, False
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setMinimumWidth(90)
+        self.setCursor(Qt.PointingHandCursor)
+        self.flecha = QLabel("▾", self)
+        self.flecha.setObjectName("flecha")
+        self.flecha.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.clicked.connect(self.abrir_lista)
+        self._pintar()
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        self.flecha.move(self.width() - 18, (self.height() - self.flecha.sizeHint().height()) // 2)
+        self._pintar()
+
+    def activo(self):
+        return bool(self.elegidos)
+
+    def _pintar(self):
+        if not self.elegidos:
+            texto = TODAS
+        elif len(self.elegidos) == 1:
+            texto = self.elegidos[0]
+        else:
+            texto = f"({len(self.elegidos)}) " + ", ".join(self.elegidos)
+        self.setText(self.fontMetrics().elidedText(texto, Qt.ElideRight, max(20, self.width() - 34)))
+        self.setToolTip(f"Filtrar por {self.titulo}: clic para marcar uno o varios valores"
+                        + ("\n\nMarcados:\n" + "\n".join(self.elegidos) if self.elegidos else ""))
+        if self.property("activo") != self.activo():
+            self.setProperty("activo", self.activo())
+            self.style().unpolish(self)
+            self.style().polish(self)
+
+    def poner_valores(self, valores):
+        """Valores que se pueden elegir (los que quedan con los demás filtros)."""
+        if valores != self.valores:
+            self.valores = valores
+            if self.popup is not None and self.popup.isVisible():
+                self._llenar_lista()
+
+    def fijar(self, elegidos, avisar=True):
+        self.elegidos = list(dict.fromkeys(elegidos))
+        self._pintar()
+        if self.popup is not None and self.popup.isVisible():
+            self._llenar_lista()
+        if avisar:
+            self.al_cambiar()
+
+    def limpiar(self, avisar=True):
+        self.fijar([], avisar)
+
+    # --- la lista desplegable ---
+    def _construir(self):
+        self.popup = QFrame(self, Qt.Popup)
+        self.popup.setObjectName("popupFiltro")
+        capa = QVBoxLayout(self.popup)
+        capa.setContentsMargins(8, 8, 8, 8)
+        capa.setSpacing(6)
+        self.buscar = QLineEdit()
+        self.buscar.setPlaceholderText("Buscar…  (Enter: marca los que coinciden)")
+        self.buscar.setClearButtonEnabled(True)
+        self.buscar.textChanged.connect(self._filtrar_lista)
+        self.buscar.returnPressed.connect(self._marcar_visibles)
+        capa.addWidget(self.buscar)
+        self.lista = QListWidget()
+        self.lista.setUniformItemSizes(True)
+        self.lista.itemChanged.connect(self._cambio)
+        capa.addWidget(self.lista, 1)
+        botones = QHBoxLayout()
+        for texto, accion in (("Marcar visibles", self._marcar_visibles), ("Quitar todo", self.limpiar),
+                              ("Cerrar", self.popup.hide)):
+            boton = QPushButton(texto)
+            boton.clicked.connect(lambda _=False, a=accion: a())
+            botones.addWidget(boton)
+        capa.addLayout(botones)
+
+    def abrir_lista(self):
+        if self.popup is None:
+            self._construir()
+        self.buscar.clear()
+        self._llenar_lista()
+        ancho = max(self.width(), 300, self.lista.sizeHintForColumn(0) + 60)
+        self.popup.resize(min(ancho, 520), 400)
+        self.popup.move(self.mapToGlobal(QPoint(0, self.height() + 2)))
+        self.popup.show()
+        self.buscar.setFocus()
+
+    def _llenar_lista(self):
+        self._llenando = True
+        self.lista.clear()
+        elegidos = set(self.elegidos)
+        disponibles = set(self.valores)
+        # los marcados que ya no quedan con los demás filtros van primero, para poder quitarlos
+        for valor in [v for v in self.elegidos if v not in disponibles] + self.valores:
+            item = QListWidgetItem(valor)
+            item.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled)
+            item.setCheckState(Qt.Checked if valor in elegidos else Qt.Unchecked)
+            self.lista.addItem(item)
+        self._filtrar_lista(self.buscar.text())
+        self._llenando = False
+
+    def _filtrar_lista(self, texto):
+        buscado = texto.strip().upper()
+        for i in range(self.lista.count()):
+            item = self.lista.item(i)
+            item.setHidden(bool(buscado) and buscado not in item.text().upper())
+
+    def _cambio(self, item):
+        if self._llenando:
+            return
+        valor = item.text()
+        if item.checkState() == Qt.Checked and valor not in self.elegidos:
+            self.elegidos.append(valor)
+        elif item.checkState() != Qt.Checked and valor in self.elegidos:
+            self.elegidos.remove(valor)
+        self._pintar()
+        self.al_cambiar()
+
+    def _marcar_visibles(self):
+        visibles = [self.lista.item(i).text() for i in range(self.lista.count()) if not self.lista.item(i).isHidden()]
+        self.fijar(self.elegidos + visibles)
+
+
+def preparar_app():
+    """QApplication con el estilo de la ventana (una sola vez)."""
+    app = QApplication.instance()
+    if app is not None and app.property("ddmrp_listo"):
+        return app
+    app = app or QApplication(sys.argv)
+    app.setStyle("Fusion")
+    try:
+        app.styleHints().setColorScheme(Qt.ColorScheme.Light)
+    except AttributeError:
+        pass
+    paleta = QPalette()                                          # colores claros aunque Windows esté en modo oscuro
+    for rol, color in ((QPalette.Window, FONDO), (QPalette.WindowText, "#1F1F1F"), (QPalette.Base, BLANCO),
+                       (QPalette.AlternateBase, FILA_PAR), (QPalette.Text, "#1F1F1F"), (QPalette.Button, BLANCO),
+                       (QPalette.ButtonText, "#1F1F1F"), (QPalette.Highlight, AZUL), (QPalette.HighlightedText, BLANCO),
+                       (QPalette.ToolTipBase, BLANCO), (QPalette.ToolTipText, "#1F1F1F"),
+                       (QPalette.PlaceholderText, "#8A8A8A"), (QPalette.Light, BLANCO), (QPalette.Midlight, "#E3E7EE"),
+                       (QPalette.Mid, "#C8CFDA"), (QPalette.Dark, "#A0A8B5"), (QPalette.Shadow, "#7F7F7F")):
+        paleta.setColor(rol, QColor(color))
+    app.setPalette(paleta)
+    app.setFont(QFont(LETRA, 9))
+    app.setStyleSheet(ESTILO)
+    app.setProperty("ddmrp_listo", True)
+    return app
+
+
 class VentanaDDMRP:
     def __init__(self, df, embudo, filtros_ddmrp, sql, formulas, grupos_columnas, filtros_ventana,
                  columnas_ocultas=(), colores_fila=(), indicadores=(), columna_ancla=None, recargar=None,
-                 formulas_excel=None):
+                 formulas_excel=None, nombre="LLANTAS", nombre_excel="NEUMATICOS", archivo_formulas="formulas.sql",
+                 actualizar_resumenes=None, principal=None, nombres_encabezado=None):
         """recargar: función que vuelve a leer todo (datos del ítem y cálculos) y devuelve
-        (df, embudo, sql, formulas). La usa el botón 'Actualizar datos'.
-        formulas_excel: {columna: fórmula de Excel} para el botón 'Excel de validación'."""
-        self.app = QApplication.instance() or QApplication(sys.argv)
-        self.app.setStyle("Fusion")
-        try:
-            self.app.styleHints().setColorScheme(Qt.ColorScheme.Light)
-        except AttributeError:
-            pass
-        paleta = QPalette()                                      # colores claros aunque Windows esté en modo oscuro
-        for rol, color in ((QPalette.Window, FONDO), (QPalette.WindowText, "#1F1F1F"), (QPalette.Base, BLANCO),
-                           (QPalette.AlternateBase, FILA_PAR), (QPalette.Text, "#1F1F1F"), (QPalette.Button, BLANCO),
-                           (QPalette.ButtonText, "#1F1F1F"), (QPalette.Highlight, AZUL), (QPalette.HighlightedText, BLANCO),
-                           (QPalette.ToolTipBase, BLANCO), (QPalette.ToolTipText, "#1F1F1F"),
-                           (QPalette.PlaceholderText, "#8A8A8A"), (QPalette.Light, BLANCO), (QPalette.Midlight, "#E3E7EE"),
-                           (QPalette.Mid, "#C8CFDA"), (QPalette.Dark, "#A0A8B5"), (QPalette.Shadow, "#7F7F7F")):
-            paleta.setColor(rol, QColor(color))
-        self.app.setPalette(paleta)
-        self.app.setFont(QFont(LETRA, 9))
-        self.app.setStyleSheet(ESTILO)
-
+        (df, embudo, sql, formulas). La usa el botón 'Solo recalcular'.
+        actualizar_resumenes(avance): corre las tablas resumen; devuelve [(nombre, error)] de las que fallaron.
+        La usa el botón 'Actualizar todo' (antes de recalcular).
+        formulas_excel: {columna: fórmula de Excel} para el botón 'Excel de validación'.
+        nombre / nombre_excel / archivo_formulas: del grupo de producto (título, nombre del Excel y textos).
+        principal: la VentanaGrupos que la contiene (None = ventana sola, como antes)."""
+        self.app = preparar_app()
+        self.principal = principal
+        self.nombre, self.nombre_excel, self.archivo_formulas = nombre, nombre_excel, archivo_formulas
+        self.actualizar_resumenes = actualizar_resumenes
         self.recargar = recargar
         self.formulas_excel = dict(formulas_excel or {})
+        self.nombres_encabezado = dict(nombres_encabezado or {})   # columna -> nombre que se muestra (ventana y Excel)
         self.filtros_ddmrp = filtros_ddmrp
         self.colores_fila = list(colores_fila)
         self.decimales_actual = str(DECIMALES)
@@ -619,12 +810,16 @@ class VentanaDDMRP:
         self._actualizando = False
         self.encabezados = {}                                    # columna -> líneas del encabezado
 
-        self.root = QMainWindow()
-        self.root.setWindowTitle(TITULO_VENTANA)
-        self.root.resize(1450, 820)
         central = QWidget()
         central.setObjectName("fondo")
-        self.root.setCentralWidget(central)
+        if principal is None:                                    # ventana sola
+            self.root = QMainWindow()
+            self.root.setWindowTitle(f"{TITULO_VENTANA} · {nombre}")
+            self.root.resize(1450, 820)
+            self.root.setCentralWidget(central)
+        else:                                                    # dentro de una pestaña de VentanaGrupos
+            self.root = principal.root
+        self.widget = central
         capa = QVBoxLayout(central)
         capa.setContentsMargins(0, 0, 0, 0)
         capa.setSpacing(0)
@@ -704,7 +899,7 @@ class VentanaDDMRP:
         capa.setContentsMargins(18, 10, 18, 10)
         izquierda = QVBoxLayout()
         izquierda.setSpacing(0)
-        izquierda.addWidget(etiqueta(TITULO, "titulo"))
+        izquierda.addWidget(etiqueta(TITULO.format(grupo=self.nombre), "titulo"))
         self.lbl_subtitulo = etiqueta("", "subtitulo")
         izquierda.addWidget(self.lbl_subtitulo)
         capa.addLayout(izquierda)
@@ -719,13 +914,23 @@ class VentanaDDMRP:
         self.lbl_fecha = etiqueta("", "fecha")
         capa_caja.addWidget(self.lbl_fecha)
         capa.addWidget(caja)
-        self.boton_actualizar = QPushButton("⟳  Actualizar datos")
+        self.boton_actualizar = QPushButton(TEXTO_ACTUALIZAR)
         self.boton_actualizar.setObjectName("actualizar")
         self.boton_actualizar.setCursor(Qt.PointingHandCursor)
-        self.boton_actualizar.setEnabled(bool(self.recargar))
-        self.boton_actualizar.clicked.connect(self.actualizar)
+        self.boton_actualizar.setToolTip("Corre todas las tablas resumen del DDMRP (en el orden de master_llantas.py)\n"
+                                         "y después vuelve a leer los datos y a hacer los cálculos. Tarda 1 a 2 minutos.")
+        self.boton_actualizar.clicked.connect(lambda: self.actualizar(todo=True))
+        self.boton_recalcular = QPushButton(TEXTO_RECALCULAR)
+        self.boton_recalcular.setObjectName("recalcular")
+        self.boton_recalcular.setCursor(Qt.PointingHandCursor)
+        self.boton_recalcular.setToolTip("Vuelve a leer los datos y las fórmulas (formulas.sql) sin correr las tablas\n"
+                                         "resumen. Úsalo cuando cambias una fórmula. Tarda unos segundos.")
+        self.boton_recalcular.clicked.connect(lambda: self.actualizar(todo=False))
+        self._habilitar_botones(True)
         capa.addSpacing(10)
         capa.addWidget(self.boton_actualizar)
+        capa.addSpacing(6)
+        capa.addWidget(self.boton_recalcular)
         self._mostrar_fecha()
         capa.addStretch(1)
         # tarjetas con los filtros fijos del DDMRP (ya vienen filtrados desde la consulta)
@@ -749,21 +954,48 @@ class VentanaDDMRP:
         self.lbl_subtitulo.setText(f"Solo lectura  ·  {len(self.datos):,} ítems  ·  {len(self.formulas)} fórmulas")
 
     # =========================================================================
-    # Actualizar datos: vuelve a leer los datos del ítem y a hacer los cálculos
-    # (también toma los cambios de formulas_ddmrp_v1.sql). Mantiene filtros, orden, grupos y decimales.
+    # Actualizar:
+    #   todo=True   "Actualizar todo": corre las tablas resumen (como el DDMRP.bat) y luego recalcula
+    #   todo=False  "Solo recalcular": vuelve a leer los datos y las fórmulas (toma los cambios del .sql)
+    # Las dos mantienen filtros, orden, grupos y decimales. Si algo falla, quedan los datos de antes.
     # =========================================================================
-    def actualizar(self):
-        if not self.recargar or self._actualizando:
+    def _habilitar_botones(self, si):
+        self.boton_actualizar.setEnabled(si and bool(self.recargar and self.actualizar_resumenes))
+        self.boton_recalcular.setEnabled(si and bool(self.recargar))
+
+    def actualizar(self, todo=False):
+        if not self.recargar or self._actualizando or (self.principal and self.principal.ocupado):
             return
+        if todo:
+            if not self.actualizar_resumenes:
+                return
+            respuesta = QMessageBox.question(
+                self.root, "Actualizar todo",
+                "Se van a actualizar las tablas resumen del DDMRP en el DWH, igual que el DDMRP.bat\n"
+                "(ddmrp_bodega, ddmrp_inventario, ddmrp_ventas_picos, ...). Tarda 1 a 2 minutos.\n\n"
+                "Después se recalculan los datos de esta pestaña. ¿Continuar?")
+            if respuesta != QMessageBox.Yes:
+                return
         self._actualizando = True
-        self.boton_actualizar.setEnabled(False)
-        self.boton_actualizar.setText("⟳  Actualizando...")
+        if self.principal:
+            self.principal.bloquear(True)
+        else:
+            self._habilitar_botones(False)
+        boton = self.boton_actualizar if todo else self.boton_recalcular
+        boton.setText("⟳  Actualizando...")
         QApplication.setOverrideCursor(Qt.WaitCursor)
-        self.estado.setText("Actualizando datos: leyendo el DWH y haciendo los cálculos...")
-        resultado = {}
+        self.estado.setText("Actualizando: leyendo el DWH y haciendo los cálculos...")
+        resultado, avance = {}, {}
 
         def leer():                                              # en segundo plano: la ventana no se congela
             try:
+                if todo:
+                    fallidos = self.actualizar_resumenes(
+                        lambda i, total, nombre: avance.update(i=i, total=total, nombre=nombre))
+                    if fallidos:
+                        resultado["fallidos"] = fallidos
+                        return
+                    avance.update(nombre="")
                 resultado["datos"] = self.recargar()
             except BaseException as error:                       # incluye sys.exit de errores de fórmulas
                 resultado["error"] = error
@@ -773,20 +1005,33 @@ class VentanaDDMRP:
 
         def esperar():
             if hilo.is_alive():
+                if avance.get("nombre"):
+                    boton.setText(f"⟳  Tablas resumen {avance['i']}/{avance['total']}...")
+                    self.estado.setText(f"Actualizando tablas resumen: {avance['i']} de {avance['total']} · "
+                                        f"{avance['nombre']}...")
+                elif todo and "i" in avance:
+                    boton.setText("⟳  Recalculando...")
+                    self.estado.setText("Tablas resumen listas. Leyendo el DWH y haciendo los cálculos...")
                 QTimer.singleShot(200, esperar)
                 return
             QApplication.restoreOverrideCursor()
             try:
+                if "fallidos" in resultado:
+                    detalle = "\n".join(f"  • {nombre}: {error}" for nombre, error in resultado["fallidos"])
+                    QMessageBox.critical(self.root, "Actualizar todo",
+                                         "Fallaron estas tablas resumen (las demás sí se actualizaron):\n\n"
+                                         f"{detalle}\n\nNo se recalculó: los datos de antes siguen en pantalla.")
+                    return
                 if "error" in resultado:
-                    QMessageBox.critical(self.root, "Actualizar datos", f"No se pudo actualizar (los datos de antes "
-                                                                        f"siguen en pantalla):\n\n{resultado['error']}")
+                    QMessageBox.critical(self.root, "Actualizar", f"No se pudo actualizar (los datos de antes "
+                                                                  f"siguen en pantalla):\n\n{resultado['error']}")
                     return
                 df, embudo, sql, formulas = resultado["datos"]
                 faltan = [c for c in self.columnas if c not in df.columns]
                 if faltan:
-                    QMessageBox.critical(self.root, "Actualizar datos", f"Faltan columnas del reporte: {faltan}")
+                    QMessageBox.critical(self.root, "Actualizar", f"Faltan columnas del reporte: {faltan}")
                     return
-                self.estado.setText("Actualizando datos: preparando la tabla...")
+                self.estado.setText("Actualizando: preparando la tabla...")
                 QApplication.processEvents()
                 self._cargar(df[self.columnas], embudo, sql, formulas, self.decimales.currentText())
                 self.modelo.alineacion = self._alineaciones()
@@ -794,10 +1039,16 @@ class VentanaDDMRP:
                 self._pestana_calculos()
                 self._mostrar_fecha()
                 self.filtrar()                                   # con los filtros y el orden que estaban
+                if todo and self.principal:
+                    self.principal.resumenes_actualizados(self)  # las otras pestañas se recalculan al abrirlas
             finally:
                 self._actualizando = False
-                self.boton_actualizar.setEnabled(True)
-                self.boton_actualizar.setText("⟳  Actualizar datos")
+                self.boton_actualizar.setText(TEXTO_ACTUALIZAR)
+                self.boton_recalcular.setText(TEXTO_RECALCULAR)
+                if self.principal:
+                    self.principal.bloquear(False)
+                else:
+                    self._habilitar_botones(True)
                 self._texto_estado()
 
         esperar()
@@ -879,25 +1130,13 @@ class VentanaDDMRP:
         rejilla = QGridLayout()
         rejilla.setHorizontalSpacing(10)
         rejilla.setVerticalSpacing(3)
-        self.filtros = {}                                        # columna -> (ComboBox, valores de la lista)
+        self.filtros = {}                                        # columna -> FiltroMultiple (uno o varios valores)
         for i, (nombre, columna) in enumerate(self.filtros_ventana):
             rejilla.addWidget(etiqueta(nombre.upper(), "campo"), 0, i)
-            combo = QComboBox()
-            combo.setEditable(True)                              # también se puede escribir
-            combo.setCompleter(None)
-            combo.setInsertPolicy(QComboBox.NoInsert)
-            combo.setMaxVisibleItems(25)
-            combo.view().setTextElideMode(Qt.ElideNone)
-            combo.setMinimumContentsLength(6)
-            combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-            combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            combo.setToolTip(f"Filtrar por {columna}: elige de la lista o escribe (parte del texto)")
-            combo.addItem(TODAS)
-            combo.setEditText(TODAS)
-            combo.currentTextChanged.connect(lambda _: self.filtrar())
-            rejilla.addWidget(combo, 1, i)
+            filtro = FiltroMultiple(columna, self.filtrar, nombre)
+            rejilla.addWidget(filtro, 1, i)
             rejilla.setColumnStretch(i, 1)
-            self.filtros[columna] = [combo, [TODAS]]
+            self.filtros[columna] = filtro
         capa_panel.addLayout(rejilla)
         capa.addWidget(panel)
 
@@ -911,13 +1150,12 @@ class VentanaDDMRP:
     def _marcar_filtros(self):
         """Resalta en amarillo los filtros que están puestos y muestra cuántos son."""
         activos = 0
-        for campo, valor in [(self.texto, self.texto.text())] + [(c, c.currentText()) for c, _ in self.filtros.values()]:
-            activo = bool(valor.strip()) and valor.strip().upper() != TODAS.upper()
-            activos += activo
-            if campo.property("activo") != activo:
-                campo.setProperty("activo", activo)
-                campo.style().unpolish(campo)
-                campo.style().polish(campo)
+        buscado = bool(self.texto.text().strip())
+        if self.texto.property("activo") != buscado:
+            self.texto.setProperty("activo", buscado)
+            self.texto.style().unpolish(self.texto)
+            self.texto.style().polish(self.texto)
+        activos = buscado + sum(f.activo() for f in self.filtros.values())
         self.lbl_activos.setText(f"{activos} filtro{'s' if activos != 1 else ''} activo{'s' if activos != 1 else ''}")
         self.lbl_activos.setVisible(activos > 0)
 
@@ -1016,14 +1254,15 @@ class VentanaDDMRP:
         negrita = QFontMetrics(QFont(LETRA, 9, QFont.Bold))
         self.encabezados = {}
         for col in self.columnas:
+            texto = self.nombres_encabezado.get(col, col)              # nombre que se muestra
             mas_largo = max([""] + list(self.textos[col]), key=len)
-            palabra = max(col.split(), key=lambda p: negrita.horizontalAdvance(p))
+            palabra = max(texto.split(), key=lambda p: negrita.horizontalAdvance(p))
             ancho = max(normal.horizontalAdvance(mas_largo) + 20, negrita.horizontalAdvance(palabra) + 18, 48)
             ancho = min(ancho, ANCHO_MAX_COL)
-            lineas = envolver(col, ancho - 12, negrita)
+            lineas = envolver(texto, ancho - 12, negrita)
             while len(lineas) > LINEAS_ENCABEZADO and ancho < ANCHO_MAX_COL:
                 ancho += 10
-                lineas = envolver(col, ancho - 12, negrita)
+                lineas = envolver(texto, ancho - 12, negrita)
             self.encabezados[col] = lineas
             for vista in (self.vista_izq, self.vista_der):
                 vista.setColumnWidth(self.pos[col], ancho)
@@ -1220,7 +1459,7 @@ class VentanaDDMRP:
         textos.addWidget(etiqueta("¿Cómo se calcula cada columna?", "seccion"))
         textos.addWidget(etiqueta(f"{len(self.formulas)} fórmulas en {len(dict.fromkeys(f['paso'] for f in self.formulas))} "
                                   "pasos. Cada paso usa lo calculado en los anteriores. Elige una columna a la izquierda; "
-                                  "las fórmulas se cambian en formulas_ddmrp_v1.sql.", "gris"))
+                                  f"las fórmulas se cambian en {self.archivo_formulas}.", "gris"))
         arriba.addLayout(textos, 1)
         arriba.addWidget(etiqueta("ÍTEM DE EJEMPLO", "campo"))
         self.combo_ejemplo = QComboBox()
@@ -1385,7 +1624,7 @@ class VentanaDDMRP:
 
         # qué hace
         ficha, cuerpo = seccion("¿Qué hace?")
-        lbl = etiqueta(f["descripcion"] or "(sin explicación en formulas_ddmrp_v1.sql: se puede agregar con un "
+        lbl = etiqueta(f["descripcion"] or f"(sin explicación en {self.archivo_formulas}: se puede agregar con un "
                                            "comentario  -- ...  encima de la fórmula)")
         lbl.setWordWrap(True)
         lbl.setStyleSheet("font-size: 10pt;")
@@ -1403,7 +1642,7 @@ class VentanaDDMRP:
         caja._resaltador = ResaltadorFormula(caja.document()) if formula else ResaltadorSQL(caja.document())
         cuerpo.addWidget(caja)
         pie = QHBoxLayout()
-        pie.addWidget(etiqueta(f"Se calcula con formulas_ddmrp_v1.sql, línea {f['linea']} (ahí se cambia).", "gris"))
+        pie.addWidget(etiqueta(f"Se calcula con {self.archivo_formulas}, línea {f['linea']} (ahí se cambia).", "gris"))
         pie.addStretch(1)
         ver_sql = QPushButton("Ver cómo está escrita en el .sql")
         ver_sql.setCheckable(True)
@@ -1556,7 +1795,8 @@ class VentanaDDMRP:
         carpeta = CARPETA_REPORTES / hoy
         if ruta is None:
             inicio = carpeta if carpeta.exists() else CARPETA_REPORTES if CARPETA_REPORTES.exists() else Path.home()
-            nombre = (NOMBRE_VALIDACION if validacion else NOMBRE_EXCEL).format(fecha=hoy)
+            nombre = (NOMBRE_VALIDACION if validacion else NOMBRE_EXCEL).format(
+                fecha=hoy, grupo=self.nombre_excel, empresas=self._empresas_elegidas())
             ruta, _ = QFileDialog.getSaveFileName(self.root, titulo, str(inicio / nombre), "Excel (*.xlsx)")
         if not ruta:
             return
@@ -1567,7 +1807,8 @@ class VentanaDDMRP:
             ddmrp_v1_excel.exportar(
                 ruta, self.datos.loc[self.indices], self.color_fila.loc[self.indices].tolist(), self.colores_fila,
                 self.grupos, [] if self.ver_ocultas.isChecked() else self.ocultas, self.columna_ancla, self.fecha_datos,
-                formulas_excel=self.formulas_excel if validacion else None)
+                formulas_excel=self.formulas_excel if validacion else None,
+                filtros_aplicados=self.filtros_aplicados(), nombres_encabezado=self.nombres_encabezado)
         except PermissionError:
             QApplication.restoreOverrideCursor()
             QMessageBox.critical(self.root, titulo, f"No se pudo guardar (¿está abierto en Excel?):\n{ruta}")
@@ -1586,41 +1827,38 @@ class VentanaDDMRP:
         if respuesta == QMessageBox.Yes:
             os.startfile(ruta)
 
-    @staticmethod
-    def coincide(serie, valor):
-        """Exacto si lo escrito es un valor de la columna, si no 'contiene'. Vacío o (Todas) = sin filtro.
-        (Vacío) = los ítems que no tienen valor en esa columna."""
-        valor = valor.strip().upper()
-        if not valor or valor == TODAS.upper():
-            return pd.Series(True, index=serie.index)
-        valores = serie.str.upper()
-        if valor == VACIO.upper():
-            return valores.str.strip() == ""
-        if (valores == valor).any():
-            return valores == valor
-        return valores.str.contains(valor, regex=False)
+    def _empresas_elegidas(self):
+        """Para el nombre del Excel: TODAS, o las empresas marcadas en el filtro de empresa."""
+        filtro = self.filtros.get("EMPRESA")
+        if not filtro or not filtro.elegidos:
+            return "TODAS"
+        return " - ".join(filtro.elegidos) if len(filtro.elegidos) <= 3 else f"{len(filtro.elegidos)} EMPRESAS"
 
-    def _poner_lista(self, columna, valores):
-        """Cambia la lista desplegable sin tocar lo que está escrito (ni volver a filtrar)."""
-        combo, actuales = self.filtros[columna]
-        if valores == actuales:
-            return
-        escrito, cursor = combo.currentText(), combo.lineEdit().cursorPosition()
-        combo.blockSignals(True)
-        combo.clear()
-        combo.addItems(valores)
-        combo.setEditText(escrito)
-        combo.lineEdit().setCursorPosition(cursor)
-        combo.blockSignals(False)
-        medidas = combo.fontMetrics()
-        combo.view().setMinimumWidth(max(medidas.horizontalAdvance(v) for v in valores) + 40)
-        self.filtros[columna][1] = valores
+    def filtros_aplicados(self):
+        """Filtros puestos en la ventana, en texto (se anotan en el Excel exportado)."""
+        lineas = []
+        if self.texto.text().strip():
+            lineas.append(f"Buscar: '{self.texto.text().strip()}'")
+        for nombre, columna in self.filtros_ventana:
+            if self.filtros[columna].elegidos:
+                lineas.append(f"{nombre}: " + ", ".join(self.filtros[columna].elegidos))
+        return lineas
+
+    @staticmethod
+    def coincide(serie, elegidos):
+        """Ítems cuyo valor es UNO de los elegidos. Nada elegido = todos. (Vacío) = sin valor en esa columna."""
+        if not elegidos:
+            return pd.Series(True, index=serie.index)
+        mascara = serie.isin([v for v in elegidos if v != VACIO])
+        if VACIO in elegidos:
+            mascara |= serie.str.strip() == ""
+        return mascara
 
     def filtrar(self):
         if self._pausa:
             return
         textos = self.textos
-        mascaras = {col: self.coincide(textos[col], combo.currentText()) for col, (combo, _) in self.filtros.items()}
+        mascaras = {col: self.coincide(textos[col], filtro.elegidos) for col, filtro in self.filtros.items()}
         buscado = self.texto.text().strip().upper()
         busqueda = (self.busqueda.str.contains(buscado, regex=False) if buscado
                     else pd.Series(True, index=textos.index))
@@ -1632,7 +1870,7 @@ class VentanaDDMRP:
                 if c != col:
                     otros &= m
             valores = sorted(textos.loc[otros, col].unique())
-            self._poner_lista(col, [TODAS] + [v for v in valores if v.strip()] + ([VACIO] if "" in valores else []))
+            self.filtros[col].poner_valores([v for v in valores if v.strip()] + ([VACIO] if "" in valores else []))
 
         total = busqueda.copy()
         for m in mascaras.values():
@@ -1675,7 +1913,7 @@ class VentanaDDMRP:
 
     def _texto_estado(self):
         self.estado.setText(f"Mostrando {len(self.indices):,} de {len(self.textos):,} ítems   ·   "
-                            f"'Exportar a Excel' guarda lo que se ve, con los filtros y el orden actuales")
+                            f"'Exportar a Excel' guarda solo lo filtrado, en el orden actual")
 
     def _actualizar_resumen(self):
         """Pestaña Filtros, sección 2: lo que está aplicado en la pestaña Datos del ítem."""
@@ -1691,9 +1929,10 @@ class VentanaDDMRP:
         if buscado:
             activos.append((f"Buscar: '{buscado}'", self.texto.clear))
         for nombre, columna in self.filtros_ventana:
-            valor = self.filtros[columna][0].currentText().strip()
-            if valor and valor.upper() != TODAS.upper():
-                activos.append((f"{nombre}: {valor}", lambda c=columna: self.filtros[c][0].setEditText(TODAS)))
+            elegidos = self.filtros[columna].elegidos
+            if elegidos:
+                texto = ", ".join(elegidos[:4]) + (f" y {len(elegidos) - 4} más" if len(elegidos) > 4 else "")
+                activos.append((f"{nombre}: {texto}", self.filtros[columna].limpiar))
         if not activos:
             self.chips_filtros.addWidget(etiqueta("Sin filtros: se ven todos los ítems.", "gris"))
         for texto, quitar in activos:
@@ -1712,11 +1951,174 @@ class VentanaDDMRP:
 
     def limpiar(self):
         self._pausa = True
-        for combo, _ in self.filtros.values():
-            combo.setEditText(TODAS)
+        for filtro in self.filtros.values():
+            filtro.limpiar(avisar=False)
         self.texto.clear()
         self._pausa = False
         self.filtrar()
+
+    def abrir(self):
+        self.root.showMaximized()
+        self.app.exec()
+
+
+# =============================================================================
+# Ventana con una pestaña por grupo de producto
+# =============================================================================
+class VentanaGrupos:
+    """Una pestaña por grupo (LLANTAS, LUBRICANTES, ...). Cada grupo se lee la primera vez que se abre su
+    pestaña. Las tablas resumen son comunes: después de "Actualizar todo" en una pestaña, las demás que ya
+    estaban abiertas se recalculan solas al volver a ellas.
+    editar_dlt(ventana): abre la tabla de tiempos DLT por proveedor; devuelve True si se guardaron cambios
+    (entonces la pestaña abierta se recalcula ya y las demás al volver a ellas)."""
+
+    def __init__(self, grupos, leer_datos, actualizar_tablas_resumen=None, nombres_tablas_resumen=(),
+                 editar_dlt=None):
+        self.app = preparar_app()
+        self.grupos, self.leer_datos = grupos, leer_datos
+        self.editar_dlt = editar_dlt
+        self.actualizar_tablas_resumen = actualizar_tablas_resumen
+        self.nombres_tablas_resumen = list(nombres_tablas_resumen)
+        self.paneles, self.cargando, self.pendientes = {}, set(), set()
+        self.ocupado = False
+        self.root = QMainWindow()
+        self.root.setWindowTitle(TITULO_VENTANA)
+        self.root.resize(1450, 820)
+        self.pestanas = QTabWidget()
+        self.pestanas.setObjectName("grupos")
+        self.pestanas.setDocumentMode(True)
+        self.contenedores = []
+        for g in grupos:
+            contenedor = QWidget()
+            contenedor.setObjectName("fondo")
+            QVBoxLayout(contenedor).setContentsMargins(0, 0, 0, 0)
+            self.pestanas.addTab(contenedor, g.NOMBRE)
+            self.contenedores.append(contenedor)
+        self.boton_dlt = None
+        if editar_dlt:                                           # arriba a la derecha, al lado de las pestañas
+            self.boton_dlt = QPushButton("⏱  Tiempos DLT")
+            self.boton_dlt.setObjectName("botonDLT")
+            self.boton_dlt.setCursor(Qt.PointingHandCursor)
+            self.boton_dlt.setToolTip("Tabla de tiempos DLT por proveedor (core.ddmrp_proveedores_dlt): se llena a mano.\n"
+                                      "Se pueden agregar, quitar y cambiar filas. Al guardar se recalculan DLT MAX / MIN\n"
+                                      "y las pestañas de grupos.")
+            self.boton_dlt.clicked.connect(self._tiempos_dlt)
+            self.pestanas.setCornerWidget(self.boton_dlt, Qt.TopRightCorner)
+        self.root.setCentralWidget(self.pestanas)
+        self.pestanas.currentChanged.connect(self._al_cambiar)
+        QTimer.singleShot(0, lambda: self._al_cambiar(0))
+
+    def _mensaje(self, i, texto, reintentar=False):
+        capa = self.contenedores[i].layout()
+        while capa.count():
+            viejo = capa.takeAt(0).widget()
+            if viejo is not None:
+                viejo.hide()
+                viejo.deleteLater()
+        capa.addStretch(1)
+        lbl = etiqueta(texto, "cargando")
+        lbl.setAlignment(Qt.AlignCenter)
+        lbl.setWordWrap(True)
+        capa.addWidget(lbl)
+        if reintentar:
+            boton = QPushButton("Volver a intentar")
+            boton.clicked.connect(lambda: self._cargar_grupo(i))
+            capa.addWidget(boton, 0, Qt.AlignCenter)
+        capa.addStretch(1)
+
+    def _al_cambiar(self, i):
+        if i < 0:
+            return
+        if i in self.paneles:
+            if i in self.pendientes and not self.ocupado:        # las tablas resumen cambiaron desde que se leyó
+                self.pendientes.discard(i)
+                self.paneles[i].actualizar(todo=False)
+            return
+        self._cargar_grupo(i)
+
+    def _cargar_grupo(self, i):
+        if i in self.cargando:
+            return
+        self.cargando.add(i)
+        g = self.grupos[i]
+        self._mensaje(i, f"Leyendo los datos y haciendo los cálculos de {g.NOMBRE}...")
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        resultado = {}
+
+        def leer():
+            try:
+                resultado["datos"] = self.leer_datos(g)
+            except BaseException as error:
+                resultado["error"] = error
+
+        hilo = threading.Thread(target=leer, daemon=True)
+        hilo.start()
+
+        def esperar():
+            if hilo.is_alive():
+                QTimer.singleShot(200, esperar)
+                return
+            QApplication.restoreOverrideCursor()
+            self.cargando.discard(i)
+            if "error" in resultado:
+                self._mensaje(i, f"No se pudo leer {g.NOMBRE}:\n\n{resultado['error']}", reintentar=True)
+                return
+            df, embudo, sql, formulas = resultado["datos"]
+            try:
+                panel = VentanaDDMRP(
+                    df, embudo, g.FILTROS_DDMRP, sql, formulas, g.GRUPOS_COLUMNAS, g.FILTROS_VENTANA,
+                    columnas_ocultas=getattr(g, "COLUMNAS_OCULTAS", ()), colores_fila=getattr(g, "COLORES_FILA", ()),
+                    indicadores=getattr(g, "INDICADORES", ()), columna_ancla=getattr(g, "COLUMNA_ANCLA", None),
+                    recargar=lambda g=g: self.leer_datos(g),
+                    formulas_excel=getattr(g, "FORMULAS_EXCEL_VALIDACION", None),
+                    nombres_encabezado=getattr(g, "NOMBRES_ENCABEZADO", None),
+                    nombre=g.NOMBRE, nombre_excel=getattr(g, "NOMBRE_EXCEL", g.NOMBRE),
+                    archivo_formulas=f"grupos\\{g.CARPETA.name}\\formulas.sql",
+                    actualizar_resumenes=self.actualizar_tablas_resumen, principal=self)
+            except Exception as error:
+                self._mensaje(i, f"No se pudo armar la pestaña {g.NOMBRE} (revisa grupos\\{g.CARPETA.name}\\grupo.py):"
+                                 f"\n\n{error}", reintentar=True)
+                return
+            capa = self.contenedores[i].layout()
+            while capa.count():
+                viejo = capa.takeAt(0).widget()
+                if viejo is not None:
+                    viejo.hide()
+                    viejo.deleteLater()
+            capa.addWidget(panel.widget)
+            self.paneles[i] = panel
+            panel._habilitar_botones(not self.ocupado)
+
+        esperar()
+
+    def bloquear(self, si):
+        """Mientras una pestaña actualiza, ninguna otra puede actualizar."""
+        self.ocupado = si
+        for panel in self.paneles.values():
+            panel._habilitar_botones(not si)
+        if self.boton_dlt:
+            self.boton_dlt.setEnabled(not si)
+
+    def _tiempos_dlt(self):
+        """Botón "Tiempos DLT": si se guardan cambios, la pestaña abierta se recalcula ya y las demás al volver."""
+        if self.ocupado or self.cargando:
+            QMessageBox.information(self.root, "Tiempos DLT", "Espera a que termine de leer o actualizar los datos.")
+            return
+        try:
+            guardado = self.editar_dlt(self.root)
+        except Exception as error:
+            QMessageBox.critical(self.root, "Tiempos DLT", f"No se pudo abrir la tabla de tiempos DLT:\n\n{error}")
+            return
+        if not guardado:
+            return
+        actual = self.pestanas.currentIndex()
+        self.pendientes = {i for i in self.paneles if i != actual}
+        if actual in self.paneles:
+            self.paneles[actual].actualizar(todo=False)
+
+    def resumenes_actualizados(self, panel):
+        """Después de "Actualizar todo": las demás pestañas abiertas se recalculan al volver a ellas."""
+        self.pendientes = {i for i, p in self.paneles.items() if p is not panel}
 
     def abrir(self):
         self.root.showMaximized()
