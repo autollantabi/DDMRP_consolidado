@@ -21,8 +21,8 @@ from PySide6.QtGui import QBrush, QColor, QFont, QRegularExpressionValidator
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QHBoxLayout, QHeaderView, QLineEdit, QMessageBox,
                                QPushButton, QStyledItemDelegate, QTableWidget, QTableWidgetItem, QVBoxLayout)
 
-CARPETA_DDMRP = Path(__file__).resolve().parent.parent
-for carpeta in (CARPETA_DDMRP / "conection", CARPETA_DDMRP / "tablas_resumen"):
+CARPETA_V1 = Path(__file__).resolve().parent                     # ...\consolidado_v1 (conection y tablas_resumen adentro)
+for carpeta in (CARPETA_V1 / "conection", CARPETA_V1 / "tablas_resumen"):
     if str(carpeta) not in sys.path:
         sys.path.insert(0, str(carpeta))
 from config import POSTGRES

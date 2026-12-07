@@ -8,7 +8,7 @@
 # master_llantas.py y el DDMRP.bat). El botón "Tiempos DLT" es lo único que escribe a mano en el DWH:
 # la tabla core.ddmrp_proveedores_dlt (tiempos de cada proveedor), y solo cuando se presiona Guardar.
 #
-# ARCHIVOS (carpeta DDMRP\consolidado_v1):
+# ARCHIVOS (carpeta consolidado_v1: tiene todo lo que usa):
 #   ddmrp_consolidado_v1.py  (este)  grupos de producto (pestañas), tablas resumen y programa  <- se ejecuta este
 #   grupos\<grupo>\                   UNA CARPETA POR GRUPO DE PRODUCTO (pestaña de la ventana):
 #       grupo.py                         qué ítems entran, columnas, grupos de columnas, colores, indicadores
@@ -19,11 +19,10 @@
 #   ddmrp_v1_legible.py              pestaña Cálculos: muestra cada fórmula del .sql como fórmula de Excel
 #   ddmrp_v1_excel.py                botón "Exportar a Excel": formato del Excel final (colores, formatos, anchos)
 #   ddmrp_v1_dlt.py                  botón "Tiempos DLT": ver y editar core.ddmrp_proveedores_dlt (se llena a mano)
-#   ddmrp_v1_ventana_tk.py           respaldo: la ventana anterior, con tkinter (no se usa)
-# Usa además (compartidos con los otros scripts del DDMRP):
-#   DDMRP\conection\config.py        conexión al DWH
-#   DDMRP\master_llantas.py          la lista de tablas resumen (PROCESOS) y su orden
-#   DDMRP\tablas_resumen\            los scripts de las tablas resumen
+#   ddmrp_v1_tablas_resumen.py       botón "Actualizar todo": corre las tablas resumen (orden de master_llantas.py)
+#   ddmrp_v1_web.py                  la misma ventana en el navegador (http://localhost:8050)
+#   conection\config.py              conexión al DWH (no se sube a GitHub)
+#   tablas_resumen\                  los scripts de las tablas resumen (los mismos del DDMRP)
 # =============================================================================
 import importlib.util
 import logging
@@ -35,12 +34,10 @@ from pathlib import Path
 import pandas as pd
 import psycopg2
 
-CARPETA_V1 = Path(__file__).resolve().parent                     # ...\DDMRP\consolidado_v1
-CARPETA_DDMRP = CARPETA_V1.parent                                 # ...\DDMRP
+CARPETA_V1 = Path(__file__).resolve().parent                     # ...\consolidado_v1
 CARPETA_GRUPOS = CARPETA_V1 / "grupos"
-sys.path.insert(0, str(CARPETA_DDMRP))                            # master_llantas.py
-sys.path.insert(0, str(CARPETA_DDMRP / "conection"))              # config.py (conexión al DWH)
-sys.path.insert(0, str(CARPETA_DDMRP / "tablas_resumen"))         # tablas resumen y constantes de IKONIX
+sys.path.insert(0, str(CARPETA_V1 / "conection"))                 # config.py (conexión al DWH)
+sys.path.insert(0, str(CARPETA_V1 / "tablas_resumen"))            # tablas resumen y constantes de IKONIX
 from config import POSTGRES
 
 import ddmrp_v1_motor as motor
@@ -63,31 +60,20 @@ GRUPOS_PRODUCTO = [
 
 # =============================================================================
 # 2. TABLAS RESUMEN: las mismas que corren master_llantas.py y el DDMRP.bat, en el MISMO orden
-#    (se toman de master_llantas.PROCESOS, así hay una sola lista). Son comunes a todos los grupos:
-#    cada una calcula para todos los ítems.
+#    (lista PROCESOS de ddmrp_v1_tablas_resumen.py, copia del orden de master_llantas.py; ya no se usa
+#    master_llantas.py). Son comunes a todos los grupos: cada una calcula para todos los ítems.
 # =============================================================================
 def tablas_resumen():
-    import master_llantas
-    return list(master_llantas.PROCESOS)
+    import ddmrp_v1_tablas_resumen
+    return list(ddmrp_v1_tablas_resumen.PROCESOS)
 
 
 def actualizar_tablas_resumen(avance=None):
-    """Corre todas las tablas resumen en orden (como master_llantas.py: si una falla sigue con las
+    """Corre todas las tablas resumen en orden (ddmrp_v1_tablas_resumen.py: si una falla sigue con las
     demás y al final avisa). avance(n, total, nombre) se llama antes de cada una.
     Devuelve [(nombre, error)] de las que fallaron (vacío = todo bien)."""
-    procesos = tablas_resumen()
-    fallidos = []
-    for n, (nombre, ejecutar) in enumerate(procesos, start=1):
-        if avance:
-            avance(n, len(procesos), nombre)
-        log.info("=== Inicio %s ===", nombre)
-        try:
-            ejecutar()
-            log.info("=== Fin %s ===", nombre)
-        except Exception as error:                                # sigue con las demás, como el master
-            log.exception("=== Error en %s ===", nombre)
-            fallidos.append((nombre, str(error)))
-    return fallidos
+    import ddmrp_v1_tablas_resumen
+    return ddmrp_v1_tablas_resumen.actualizar(avance)
 
 
 # =============================================================================

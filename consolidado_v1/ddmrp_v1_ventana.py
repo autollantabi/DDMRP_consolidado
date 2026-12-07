@@ -10,7 +10,7 @@
 #                     Arriba a la derecha, el botón "Tiempos DLT" abre la tabla de tiempos DLT por proveedor
 #                     (ddmrp_v1_dlt.py) y, si se guardan cambios, recalcula las pestañas.
 #   VentanaDDMRP      lo que hay dentro de cada pestaña de grupo (lo de abajo)
-# (La versión anterior, con tkinter, quedó como respaldo en ddmrp_v1_ventana_tk.py.)
+# (La versión anterior, con tkinter, quedó como respaldo en Scripts\DDMRP\consolidado_v1\ddmrp_v1_ventana_tk.py.)
 #
 #   Barra de título   nombre del reporte, "DATOS AL" (fecha y hora en que se leyeron los datos), botones
 #                     "Actualizar todo" (corre las tablas resumen y recalcula) y "Solo recalcular" (vuelve a
