@@ -65,7 +65,6 @@ ANCHO_MAX_COL  = 380           # píxeles: ancho máximo de una columna (DESCRIP
 ALTO_FILA      = 22            # píxeles: alto de cada fila de la tabla
 LINEAS_ENCABEZADO = 5          # máximo de líneas del encabezado (texto ajustado, como en el Excel)
 COLORES_TARJETAS = ["#2F5597", "#7F7F7F", "#31859C", "#8064A2", "#FFC000", "#00B050"]   # borde de cada indicador
-DECIMALES      = 2             # los números se muestran con 2 decimales (se ordena con el valor completo)
 TODAS          = "(Todas)"
 VACIO          = "(Vacío)"         # en los filtros: los ítems sin valor en esa columna
 MAX_PARTE_FIJA = 0.6           # la parte anclada ocupa como máximo este % del ancho (si no, tiene su barra)
@@ -73,10 +72,10 @@ TEXTO_ACTUALIZAR  = "⟳  Actualizar todo"
 TEXTO_RECALCULAR  = "Solo recalcular"
 ALTO_BARRA_GRUPOS = 22         # franja de arriba de los encabezados con los botones + / - de los grupos
 CARPETA_REPORTES  = Path(r"C:\Users\plituma\Documents\Scripts\DDMRP\REPORTES DDMRP")   # Exportar a Excel
-NOMBRE_EXCEL      = "Reporte de Pedidos Consolidado v1 ({grupo}) ({empresas}) ({fecha}).xlsx"
-NOMBRE_VALIDACION = "Validacion formulas Excel vs programa - DDMRP Consolidado v1 ({grupo}) ({fecha}).xlsx"
-
-OPCIONES_DECIMALES = ["2", "4", "Todos"]   # selector "Decimales" de la ventana
+# {linea}: " (LLANTAS)" / " (LLANTAS MOTO)" = la opción del filtro obligatorio para exportar (solo LLANTAS);
+# vacío en los grupos sin filtro obligatorio
+NOMBRE_EXCEL      = "Reporte de Pedidos Consolidado v1 ({grupo}){linea} ({empresas}) ({fecha}).xlsx"
+NOMBRE_VALIDACION = "Validacion formulas Excel vs programa - DDMRP Consolidado v1 ({grupo}){linea} ({fecha}).xlsx"
 
 ESTILO = f"""
 QMainWindow, QWidget#fondo {{ background: {FONDO}; }}
@@ -207,19 +206,12 @@ QFrame#popupFiltro QListWidget::item {{ padding: 2px; }}
 """
 
 
-def a_texto(valor, decimales=DECIMALES):
-    """Cómo se ve un valor en la tabla. decimales: 2, 4 o "Todos" (el valor completo, hasta 10 decimales)."""
-    if valor is None or (isinstance(valor, float) and np.isnan(valor)) or valor is pd.NaT:
-        return ""
-    if isinstance(valor, (bool, np.bool_)):
-        return "SI" if valor else "NO"
-    if isinstance(valor, (int, float, np.integer, np.floating)):
-        if str(decimales) == "Todos":
-            return f"{valor:,.10f}".rstrip("0").rstrip(".")
-        return f"{valor:,.{int(decimales)}f}"
-    if isinstance(valor, (dt.date, dt.datetime, pd.Timestamp)):
-        return valor.strftime("%Y-%m-%d")
-    return str(valor).strip()
+def a_texto(valor, columna=None, todos=False):
+    """Cómo se ve un valor en la tabla: con el formato de su columna (ddmrp_v1_excel.FORMATO_COLUMNAS; las
+    demás con 2 decimales). todos=True: el número completo (hasta 10 decimales), para la pestaña Cálculos."""
+    if todos and isinstance(valor, (int, float, np.integer, np.floating)) and not isinstance(valor, (bool, np.bool_))             and not (isinstance(valor, float) and np.isnan(valor)):
+        return f"{valor:,.10f}".rstrip("0").rstrip(".")
+    return ddmrp_v1_excel.texto_celda(valor, columna)
 
 
 def envolver(texto, ancho_px, medidas):
@@ -768,12 +760,13 @@ class VentanaDDMRP:
     def __init__(self, df, embudo, filtros_ddmrp, sql, formulas, grupos_columnas, filtros_ventana,
                  columnas_ocultas=(), colores_fila=(), indicadores=(), columna_ancla=None, recargar=None,
                  formulas_excel=None, nombre="LLANTAS", nombre_excel="NEUMATICOS", archivo_formulas="formulas.sql",
-                 actualizar_resumenes=None, principal=None, nombres_encabezado=None):
+                 actualizar_resumenes=None, principal=None, nombres_encabezado=None, filtro_obligatorio=None):
         """recargar: función que vuelve a leer todo (datos del ítem y cálculos) y devuelve
         (df, embudo, sql, formulas). La usa el botón 'Solo recalcular'.
         actualizar_resumenes(avance): corre las tablas resumen; devuelve [(nombre, error)] de las que fallaron.
         La usa el botón 'Actualizar todo' (antes de recalcular).
         formulas_excel: {columna: fórmula de Excel} para el botón 'Excel de validación'.
+        filtro_obligatorio: columna de un filtro de la ventana en la que hay que elegir UNA opción para exportar.
         nombre / nombre_excel / archivo_formulas: del grupo de producto (título, nombre del Excel y textos).
         principal: la VentanaGrupos que la contiene (None = ventana sola, como antes)."""
         self.app = preparar_app()
@@ -785,10 +778,10 @@ class VentanaDDMRP:
         self.nombres_encabezado = dict(nombres_encabezado or {})   # columna -> nombre que se muestra (ventana y Excel)
         self.filtros_ddmrp = filtros_ddmrp
         self.colores_fila = list(colores_fila)
-        self.decimales_actual = str(DECIMALES)
-        self._cargar(df, embudo, sql, formulas, DECIMALES)
+        self._cargar(df, embudo, sql, formulas)
         self.pos = {c: i for i, c in enumerate(self.columnas)}
         self.filtros_ventana = [(e, c) for e, c in filtros_ventana if c in self.columnas]
+        self.filtro_obligatorio = filtro_obligatorio if filtro_obligatorio in dict((c, e) for e, c in self.filtros_ventana) else None
         self.ocultas = [c for c in columnas_ocultas if c in self.columnas]
         self.indicadores = [i for i in indicadores if i[1] in self.columnas]
         self.grupos = []
@@ -844,13 +837,13 @@ class VentanaDDMRP:
         self._pestana_calculos()
         self.filtrar()
 
-    def _cargar(self, df, embudo, sql, formulas, decimales):
+    def _cargar(self, df, embudo, sql, formulas):
         """Guarda los datos en la ventana: valores, textos, columnas numéricas, color de cada fila y la hora."""
         self.datos = df.reset_index(drop=True)                  # valores originales (para ordenar y sumar)
         self.columnas = list(self.datos.columns)
         self.embudo, self.sql, self.formulas = embudo, sql, formulas
         self.fecha_datos = dt.datetime.now()                     # cuándo se leyeron los datos
-        self._preparar_textos(decimales)                         # lo que se ve
+        self._preparar_textos()                                  # lo que se ve
         # columnas "numéricas": la mayoría de sus valores son números (a la derecha y se ordenan como número)
         self.numericas = [c for c in self.columnas
                           if pd.to_numeric(self.datos[c], errors="coerce").notna().mean() > 0.5
@@ -860,34 +853,16 @@ class VentanaDDMRP:
         for nombre, _, _, condicion in self.colores_fila:
             self.color_fila[condicion(self.datos).fillna(False).values] = nombre
 
-    def _preparar_textos(self, decimales):
-        """Texto de cada celda (con los decimales elegidos) y el texto para el buscador (columna por columna: rápido)."""
+    def _preparar_textos(self):
+        """Texto de cada celda (con el formato de su columna) y el texto para el buscador (columna por columna)."""
         textos = {}
         for col in self.datos.columns:
-            serie = self.datos[col]
-            if pd.api.types.is_float_dtype(serie) or pd.api.types.is_integer_dtype(serie):
-                if str(decimales) == "Todos":
-                    textos[col] = serie.map(lambda v: "" if v != v else f"{v:,.10f}".rstrip("0").rstrip("."))
-                else:
-                    formato = f"{{:,.{int(decimales)}f}}"
-                    textos[col] = serie.map(lambda v: "" if v != v else formato.format(v))
-            else:
-                textos[col] = serie.map(lambda v: a_texto(v, decimales))
+            textos[col] = self.datos[col].map(lambda v, c=col: a_texto(v, c))
         self.textos = pd.DataFrame(textos, index=self.datos.index)
         busqueda = self.textos[self.columnas[0]]
         for col in self.columnas[1:]:
             busqueda = busqueda + " | " + self.textos[col]
         self.busqueda = busqueda.str.upper()
-
-    def cambiar_decimales(self):
-        """Selector 'Decimales': vuelve a escribir la tabla con 2, 4 o todos los decimales (no recalcula)."""
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        QApplication.processEvents()
-        try:
-            self._preparar_textos(self.decimales.currentText())
-        finally:
-            QApplication.restoreOverrideCursor()
-        self.filtrar()
 
     # =========================================================================
     # Barra de título
@@ -957,7 +932,7 @@ class VentanaDDMRP:
     # Actualizar:
     #   todo=True   "Actualizar todo": corre las tablas resumen (como el DDMRP.bat) y luego recalcula
     #   todo=False  "Solo recalcular": vuelve a leer los datos y las fórmulas (toma los cambios del .sql)
-    # Las dos mantienen filtros, orden, grupos y decimales. Si algo falla, quedan los datos de antes.
+    # Las dos mantienen filtros, orden y grupos. Si algo falla, quedan los datos de antes.
     # =========================================================================
     def _habilitar_botones(self, si):
         self.boton_actualizar.setEnabled(si and bool(self.recargar and self.actualizar_resumenes))
@@ -1033,7 +1008,7 @@ class VentanaDDMRP:
                     return
                 self.estado.setText("Actualizando: preparando la tabla...")
                 QApplication.processEvents()
-                self._cargar(df[self.columnas], embudo, sql, formulas, self.decimales.currentText())
+                self._cargar(df[self.columnas], embudo, sql, formulas)
                 self.modelo.alineacion = self._alineaciones()
                 self._pestana_filtros()
                 self._pestana_calculos()
@@ -1100,14 +1075,6 @@ class VentanaDDMRP:
         fila.addSpacing(6)
         fila.addWidget(self._separador())
         fila.addSpacing(6)
-        fila.addWidget(etiqueta("DECIMALES", "campo"))
-        self.decimales = QComboBox()
-        self.decimales.addItems(OPCIONES_DECIMALES)
-        self.decimales.setCurrentText(str(DECIMALES))
-        self.decimales.setToolTip("Cuántos decimales se ven (el cálculo siempre usa todos)")
-        self.decimales.currentTextChanged.connect(lambda _: self.cambiar_decimales())
-        fila.addWidget(self.decimales)
-        fila.addSpacing(8)
         self.ver_ocultas = QCheckBox("Mostrar columnas ocultas")
         self.ver_ocultas.toggled.connect(lambda _: self.aplicar_columnas())
         fila.addWidget(self.ver_ocultas)
@@ -1590,7 +1557,7 @@ class VentanaDDMRP:
     def _valor(self, columna):
         if self.item_ejemplo is None or columna not in self.datos.columns:
             return None
-        return a_texto(self.datos.at[self.item_ejemplo, columna], "Todos") or "(vacío)"
+        return a_texto(self.datos.at[self.item_ejemplo, columna], columna, todos=True) or "(vacío)"
 
     def _ver_formula(self, i, forzar=False):
         if i == self.formula_actual and not forzar:
@@ -1791,12 +1758,19 @@ class VentanaDDMRP:
         """Exporta a Excel lo que se ve (filas filtradas, en el mismo orden) con el formato del Excel final.
         validacion=True: Excel de validación (columnas con fórmulas de Excel + hojas VALIDACIÓN y VALORES PROGRAMA)."""
         titulo = "Excel de validación" if validacion else "Exportar a Excel"
+        if self.filtro_obligatorio and not ddmrp_v1_excel.filtro_exportar_ok(self.filtros[self.filtro_obligatorio].elegidos):
+            etiqueta_filtro = dict((c, e) for e, c in self.filtros_ventana)[self.filtro_obligatorio]
+            valores = sorted(v for v in self.datos[self.filtro_obligatorio].dropna().astype(str).str.strip().unique() if v)
+            QMessageBox.warning(self.root, titulo,
+                                ddmrp_v1_excel.aviso_filtro_exportar(self.nombre, etiqueta_filtro, valores))
+            return
         hoy = dt.date.today().strftime("%d-%m-%Y")
         carpeta = CARPETA_REPORTES / hoy
         if ruta is None:
             inicio = carpeta if carpeta.exists() else CARPETA_REPORTES if CARPETA_REPORTES.exists() else Path.home()
             nombre = (NOMBRE_VALIDACION if validacion else NOMBRE_EXCEL).format(
-                fecha=hoy, grupo=self.nombre_excel, empresas=self._empresas_elegidas())
+                fecha=hoy, grupo=self.nombre_excel, empresas=self._empresas_elegidas(),
+                linea=f" ({self.filtros[self.filtro_obligatorio].elegidos[0]})" if self.filtro_obligatorio else "")
             ruta, _ = QFileDialog.getSaveFileName(self.root, titulo, str(inicio / nombre), "Excel (*.xlsx)")
         if not ruta:
             return
@@ -1808,7 +1782,8 @@ class VentanaDDMRP:
                 ruta, self.datos.loc[self.indices], self.color_fila.loc[self.indices].tolist(), self.colores_fila,
                 self.grupos, [] if self.ver_ocultas.isChecked() else self.ocultas, self.columna_ancla, self.fecha_datos,
                 formulas_excel=self.formulas_excel if validacion else None,
-                filtros_aplicados=self.filtros_aplicados(), nombres_encabezado=self.nombres_encabezado)
+                filtros_aplicados=self.filtros_aplicados(), nombres_encabezado=self.nombres_encabezado,
+                quitar_columnas=() if validacion else ddmrp_v1_excel.COLUMNAS_FUERA_EXPORTAR)
         except PermissionError:
             QApplication.restoreOverrideCursor()
             QMessageBox.critical(self.root, titulo, f"No se pudo guardar (¿está abierto en Excel?):\n{ruta}")
@@ -2072,6 +2047,7 @@ class VentanaGrupos:
                     recargar=lambda g=g: self.leer_datos(g),
                     formulas_excel=getattr(g, "FORMULAS_EXCEL_VALIDACION", None),
                     nombres_encabezado=getattr(g, "NOMBRES_ENCABEZADO", None),
+                    filtro_obligatorio=getattr(g, "FILTRO_OBLIGATORIO_EXPORTAR", None),
                     nombre=g.NOMBRE, nombre_excel=getattr(g, "NOMBRE_EXCEL", g.NOMBRE),
                     archivo_formulas=f"grupos\\{g.CARPETA.name}\\formulas.sql",
                     actualizar_resumenes=self.actualizar_tablas_resumen, principal=self)

@@ -8,7 +8,11 @@
 #   colores de fila (naranja / rojo / verde), colores de columna, formatos de número, anchos,
 #   columnas agrupadas (+ / -) y ocultas como están en la ventana, y la hoja EXPLICACIÓN COLORES.
 # Los valores se guardan como números (no como fórmulas) con TODOS los decimales; se ven con el formato
-# de la columna (2 decimales) y en Excel, "Aumentar decimales" muestra el resto.
+# de la columna (FORMATO_COLUMNAS, el mismo de la ventana y la web; las demás con 2 decimales) y en
+# Excel, "Aumentar decimales" muestra el resto.
+#
+# "Exportar a Excel" NO lleva las columnas de COLUMNAS_FUERA_EXPORTAR (abajo); el Excel de validación sí
+# las lleva todas (sus fórmulas las usan). Solo se quitan del archivo: los cálculos no cambian.
 #
 # EXCEL DE VALIDACIÓN (botón "Excel de validación", formulas_excel = FORMULAS_EXCEL_VALIDACION):
 #   el mismo Excel, pero las columnas que en el Excel original son fórmulas van como FÓRMULAS DE EXCEL
@@ -19,6 +23,7 @@
 # =============================================================================
 import datetime as dt
 import re
+from decimal import ROUND_HALF_UP, Decimal
 
 import numpy as np
 import pandas as pd
@@ -26,6 +31,86 @@ from openpyxl import Workbook
 from openpyxl.formatting.rule import CellIsRule
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+
+# =============================================================================
+# FORMATO DE CADA COLUMNA: cómo se VE en la ventana, en la web y en el Excel exportado (los 3 grupos).
+# Solo es cómo se ve: el valor y los cálculos no cambian (se ordena, se suma y se filtra con el valor
+# completo, y en el Excel se guarda con todos los decimales).
+#   (tipo, decimales)
+#     "numero"      con separador de miles                       1,234.5
+#     "dolar"       con $                                        $1,234.56
+#     "porcentaje"  el valor YA viene multiplicado por 100 en la fórmula (25 = 25 %): solo se le pone el %
+#     "fecha"       día/mes/año                                  09/12/2026
+# Las columnas con números que no están aquí se ven con DECIMALES decimales; las fechas, como dd/mm/aaaa.
+# =============================================================================
+DECIMALES = 2
+FORMATO_COLUMNAS = {
+    "DEMANDA MES - AÑO":                ("numero", 1),
+    "DEMANDA MES 90D":                  ("numero", 1),
+    "% VARIACIÓN DEMANDA":              ("porcentaje", 0),
+    "# MESES EN STOCK CON MAX ADU":     ("numero", 1),
+    "TRANSITOS TOTAL":                 ("numero", 0),
+    "TRANSITO 15D":                     ("numero", 0),
+    "TRANSITO 30D":                     ("numero", 0),
+    "TRANSITO 45D":                     ("numero", 0),
+    "TRANSITO >45D":                    ("numero", 0),
+    "STOCK TOTAL":                      ("numero", 0),
+    "# MESES EN STOCK TOTAL CON MAX ADU": ("numero", 1),
+    "STOCK PROYECTADO DLT CON MAX ADU": ("numero", 1),
+    "PEDIDO SUGERIDO AJUSTADO A PISO":  ("numero", 0),
+    "ULTIMO FOB":                       ("dolar", 2),
+    "COSTO PROM":                       ("dolar", 2),
+    "ULT. COSTO":                       ("dolar", 2),
+    "P. LISTA":                         ("dolar", 2),
+    "P. LISTA VS ULT.COSTO":            ("porcentaje", 0),
+    "ULTIMA COMPRA":                    ("fecha", 0),
+    "ULTIMA VENTA":                     ("fecha", 0),
+}
+FORMATO_FECHA = ("fecha", 0)
+
+
+def formato_columna(columna):
+    """(tipo, decimales) de la columna (ver FORMATO_COLUMNAS)."""
+    return FORMATO_COLUMNAS.get(columna, ("numero", DECIMALES))
+
+
+def texto_celda(valor, columna=None):
+    """Cómo se ve un valor en la ventana con el formato de su columna (la web hace lo mismo en JavaScript)."""
+    if valor is None or valor is pd.NaT or (isinstance(valor, float) and np.isnan(valor)):
+        return ""
+    if isinstance(valor, (bool, np.bool_)):
+        return "SI" if valor else "NO"
+    if isinstance(valor, (dt.date, dt.datetime, pd.Timestamp)):
+        return valor.strftime("%d/%m/%Y")
+    if isinstance(valor, (int, float, np.integer, np.floating)):
+        tipo, decimales = formato_columna(columna)
+        numero = abs(valor) if tipo == "dolar" else valor
+        if np.isfinite(numero):
+            # redondeo como Excel y la web: el 5 sube (11.25 -> 11.3; 0.015 -> 0.02)
+            numero = Decimal(repr(float(numero))).quantize(Decimal(1).scaleb(-decimales), rounding=ROUND_HALF_UP)
+        texto = f"{numero:,.{decimales}f}"
+        if tipo == "dolar":
+            return ("-$" if valor < 0 else "$") + texto
+        if tipo == "porcentaje":
+            return texto + "%"
+        return texto
+    return str(valor).strip()
+
+
+def formato_excel(columna):
+    """Formato de número de Excel de la columna, si está en FORMATO_COLUMNAS (si no, None)."""
+    if columna not in FORMATO_COLUMNAS:
+        return None
+    tipo, decimales = FORMATO_COLUMNAS[columna]
+    if tipo == "fecha":
+        return "dd/mm/yyyy"
+    numero = "#,##0" + ("." + "0" * decimales if decimales else "")
+    if tipo == "dolar":
+        return f'"$"{numero}'
+    if tipo == "porcentaje":
+        return f'{numero}"%"'                        # el valor ya viene *100: solo se agrega el signo
+    return numero
+
 
 # ----------------------------------------------------------------------------- formato (igual al Excel final)
 GRIS_CLARO, GRIS_OSCURO, AZUL, AMARILLO = "D9D9D9", "A6A6A6", "9BC2E6", "FFFF00"
@@ -58,6 +143,37 @@ COLOR_ENCABEZADO.update({"PEDIDO ESTANDAR DDMRP AJUS TAMAÑO MAX 3 MESES": AZUL_
                          "PEDIDO AJUSTADO DDMRP AJUS TAMAÑO MAX 3 MESES": AZUL_AGUA_CLARO})
 
 # fila 1: SUBTOTAL(109; ...) = suma de lo que queda visible con el filtro de Excel
+# Filtro obligatorio para exportar (FILTRO_OBLIGATORIO_EXPORTAR del grupo, hoy solo LLANTAS): hay que
+# elegir UNA sola opción en ese filtro de la ventana. Lo usan la ventana y la web.
+def filtro_exportar_ok(elegidos):
+    """True si en el filtro obligatorio hay UNA sola opción elegida (y no es "(Vacío)")."""
+    return len(elegidos) == 1 and elegidos[0] != "(Vacío)"
+
+
+def aviso_filtro_exportar(nombre_grupo, etiqueta, valores):
+    """Mensaje cuando falta elegir el filtro obligatorio antes de exportar."""
+    opciones = " o ".join(str(v) for v in valores)
+    return (f"Para exportar {nombre_grupo} primero elige la {etiqueta} en el filtro"
+            + (f" (solo una: {opciones})." if opciones else " (solo una)."))
+
+
+# Columnas que NO van en "Exportar a Excel" (los 3 grupos). Se siguen calculando y se ven en la ventana y
+# en la web; el Excel de validación las lleva todas. Van con el nombre interno (LÍNEA NEGOCIO = GRUPO).
+COLUMNAS_FUERA_EXPORTAR = [
+    "CODIGO_ITEM", "COD. PROV1", "COD. PROV2", "PROV2",
+    "GRUPO",                                                             # LÍNEA NEGOCIO
+    "ADU BASE", "ADU 90 DÍAS", "MAX ADU", "ADU SIN PICOS", "MESES STOCK EN SEGÚN ADU",
+    "# MESES EN TRANSITO", "# MESES EN PEDIDOS", "# MESES EN BACK ORDERS",
+    "# MESES EN STOCK TOTALSEGUN ADU", "# MES INV TOTAL SEGUN DEMANDA 90D", "# MES DE STOCK PROYECT MAX ADU DLT",
+    "VALIDADOR", "MESES EN PISO X CATEGORIA", "MESES EN PISO + DLT X CATEGORIA CON MAX ADU",
+    "MESES X PEDIR TOTAL", "MESES X PEDIR PARA PISO", "LTF", "VF",
+    "ZONA ROJA BASE", "ZONA ROJA SEGURIDAD", "ZONA ROJA (TOR)", "ZONA AMARILLA", "LIMITE ZONA AMARILLA (TOY)",
+    "ZONA VERDE", "TAMAÑO BUFFER (TOG)", "FLUJO NETO (NFP)", "TAMAÑO 3 MESES SEGÚN MAX ADU",
+    "PEDIDO ESTANDAR DDMRP", "PEDIDO ESTANDAR DDMRP AJUS TAMAÑO MAX 3 MESES",
+    "FLUJO NETO (NFP) AJUSTADO", "PEDIDO AJUSTADO DDMRP", "PEDIDO AJUSTADO DDMRP AJUS TAMAÑO MAX 3 MESES",
+    "FLUJO NETO (NFP) AJUSTADO JP", "PEDIDO AJUSTADO DDMRP JP",
+]
+
 COLUMNAS_SUBTOTAL = [
     "ADU BASE", "STOCK TOTAL", "STOCK PROYECTADO DLT CON MAX ADU", "ZONA ROJA BASE", "ZONA ROJA SEGURIDAD",
     "ZONA ROJA (TOR)", "ZONA AMARILLA", "LIMITE ZONA AMARILLA (TOY)", "ZONA VERDE", "TAMAÑO BUFFER (TOG)",
@@ -80,8 +196,8 @@ FORMATO_NUMERO = {
     "PEDIDO ESTANDAR DDMRP AJUS TAMAÑO MAX 3 MESES": "#,##0", "FLUJO NETO (NFP) AJUSTADO": "#,##0",
     "PEDIDO AJUSTADO DDMRP": "#,##0", "PEDIDO AJUSTADO DDMRP AJUS TAMAÑO MAX 3 MESES": "#,##0",
     "FLUJO NETO (NFP) AJUSTADO JP": "#,##0", "PEDIDO AJUSTADO DDMRP JP": "#,##0",
-    "PEDIDO SUGERIDO AJUSTADO A PISO": "0.00", "# DE MESES DEL PEDIDO SEGÚN MAX ADU": "0.00",
-    "ULTIMA COMPRA": "yyyy-mm-dd", "ULTIMA VENTA": "yyyy-mm-dd",
+    "# DE MESES DEL PEDIDO SEGÚN MAX ADU": "0.00",
+    # PEDIDO SUGERIDO AJUSTADO A PISO, ULTIMA COMPRA y ULTIMA VENTA: ver FORMATO_COLUMNAS (arriba)
 }
 
 # Las demás columnas con números que tienen decimales se muestran con este formato (el valor guardado
@@ -140,7 +256,7 @@ def _valor(v):
 
 
 def exportar(ruta, df, color_fila, colores_fila, grupos, ocultas, ancla=None, fecha_datos=None, formulas_excel=None,
-             filtros_aplicados=(), nombres_encabezado=None):
+             filtros_aplicados=(), nombres_encabezado=None, quitar_columnas=()):
     """Guarda df (las filas y columnas a exportar, en orden) en ruta.
        color_fila:   nombre del color de cada fila ("" = sin color), mismo índice que df
        colores_fila: [(nombre, "#RRGGBB", explicación, condición)] (de ddmrp_consolidado_v1.py)
@@ -149,7 +265,9 @@ def exportar(ruta, df, color_fila, colores_fila, grupos, ocultas, ancla=None, fe
        ancla:        última columna anclada (Inmovilizar paneles): no se mueve al desplazarse a la derecha
        formulas_excel: {columna: fórmula de Excel con [COLUMNA]} -> Excel de validación (ver arriba)
        filtros_aplicados: filtros puestos en la ventana (texto); se anotan en la hoja EXPLICACIÓN COLORES
-       nombres_encabezado: {columna: nombre que se muestra en el encabezado} (ej. GRUPO -> LÍNEA NEGOCIO)"""
+       nombres_encabezado: {columna: nombre que se muestra en el encabezado} (ej. GRUPO -> LÍNEA NEGOCIO)
+       quitar_columnas: columnas que no van en el archivo ("Exportar a Excel": COLUMNAS_FUERA_EXPORTAR)"""
+    df = df.drop(columns=[c for c in quitar_columnas if c in df.columns])
     columnas = list(df.columns)
     pos = {c: i + 1 for i, c in enumerate(columnas)}
     formulas_excel = {c: f for c, f in (formulas_excel or {}).items() if c in pos}
@@ -184,7 +302,7 @@ def exportar(ruta, df, color_fila, colores_fila, grupos, ocultas, ancla=None, fe
     # colores de columna (encima del color de fila), formatos de número y anchos
     for col, i in pos.items():
         color_datos = COLOR_COLUMNA.get(col) or COLOR_DATOS.get(col)
-        formato = FORMATO_NUMERO.get(col) or formato_automatico(df[col])
+        formato = formato_excel(col) or FORMATO_NUMERO.get(col) or formato_automatico(df[col])
         if color_datos or formato:
             fill = relleno(color_datos) if color_datos else None
             for (celda,) in ws.iter_rows(min_row=3, max_row=ultima_fila, min_col=i, max_col=i):

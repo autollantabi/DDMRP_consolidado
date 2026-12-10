@@ -36,7 +36,7 @@ TARJETAS_FILTROS = {
 # Columnas que se muestran, en el orden del Excel final (las que no están aquí no se muestran)
 COLUMNAS_REPORTE = [
     "EMPRESA", "CODIGO_ITEM", "CODIGO PROVEEDOR", "COD. PROV1", "PROV1", "COD. PROV2", "PROV2",
-    "DESCRIPCION", "GRUPO", "BARRAS", "PROPIEDAD", "RIN", "SERIE", "ANCHO", "MARCA", "DISEÑO", "ANT.",
+    "DESCRIPCION", "GRUPO", "BARRAS", "PROPIEDAD", "ANT.",
     "TOP", "CLASIF. PARETO", "ACTIVO", "ARTICULO_COMPRA",
     "UN (#) - AÑO", "PICO ULT. AÑO X FACTURA", "DIF. MAX AÑO vs TOT. AÑO", "DIAS INV 1 AÑO", "DEMANDA MES - AÑO",
     "ADU BASE", "UN (#) - 90D", "DIAS INV 90D", "DEMANDA MES 90D", "ADU 90 DÍAS", "MAX ADU", "ADU SIN PICOS",
@@ -57,6 +57,7 @@ COLUMNAS_REPORTE = [
     "PEDIDO SUGERIDO AJUSTADO A PISO", "# DE MESES DEL PEDIDO SEGÚN MAX ADU",
     "ULTIMO FOB", "ULTIMA COMPRA", "COSTO PROM", "ULT. COSTO", "P. LISTA", "P. LISTA VS ULT.COSTO",
     "ULTIMA VENTA", "OBSERVACIONES",
+    "RIN", "SERIE", "ANCHO", "MARCA", "DISEÑO",                    # al final (solo en LLANTAS)
 ]
 
 # Nombre que se MUESTRA en el encabezado (ventana y Excel) cuando es distinto del nombre interno.
@@ -87,8 +88,6 @@ GRUPOS_COLUMNAS = [
     # cerrados (ocultos en el Excel)
     {"nombre": "CÓDIGOS Y PROVEEDOR", "abierto": False,
      "columnas": ["CODIGO_ITEM", "CODIGO PROVEEDOR", "COD. PROV1", "PROV1", "COD. PROV2", "PROV2"]},
-    {"nombre": "RIN A DISEÑO", "abierto": False,
-     "columnas": ["RIN", "SERIE", "ANCHO", "MARCA", "DISEÑO"]},
     {"nombre": "ACTIVO / COMPRA", "abierto": False, "columnas": ["ACTIVO", "ARTICULO_COMPRA"]},
     # abiertos (agrupados pero visibles en el Excel)
     {"nombre": "ADU SIN PICOS", "abierto": True, "columnas": ["ADU SIN PICOS"]},
@@ -110,6 +109,8 @@ GRUPOS_COLUMNAS = [
     {"nombre": "PEDIDO ESTANDAR", "abierto": True, "columnas": ["PEDIDO ESTANDAR DDMRP"]},
     {"nombre": "PEDIDO AJUSTADO", "abierto": True, "columnas": ["FLUJO NETO (NFP) AJUSTADO", "PEDIDO AJUSTADO DDMRP"]},
     {"nombre": "NFP AJUSTADO JP", "abierto": True, "columnas": ["FLUJO NETO (NFP) AJUSTADO JP"]},
+    {"nombre": "RIN A DISEÑO", "abierto": True,                     # al final de la tabla, abierto
+     "columnas": ["RIN", "SERIE", "ANCHO", "MARCA", "DISEÑO"]},
 ]
 
 # Columnas ancladas: desde EMPRESA hasta esta columna (inclusive) no se mueven al desplazarse a la
@@ -140,6 +141,10 @@ INDICADORES = [
     ("Pedido ajustado DDMRP JP",        "PEDIDO AJUSTADO DDMRP JP",        "suma"),
     ("Pedido sugerido ajustado a piso", "PEDIDO SUGERIDO AJUSTADO A PISO", "suma"),
 ]
+
+# Para exportar (Exportar a Excel y Excel de validación) es obligatorio elegir UNA sola opción en este
+# filtro de la ventana (columna de FILTROS_VENTANA). Si no, sale un aviso y no se exporta.
+FILTRO_OBLIGATORIO_EXPORTAR = "GRUPO"                               # Línea negocio: LLANTAS o LLANTAS MOTO
 
 # Filtros de la ventana: (etiqueta, columna). Lista desplegable donde también se puede escribir:
 # si lo escrito es un valor de la lista filtra exacto, si no filtra "contiene".

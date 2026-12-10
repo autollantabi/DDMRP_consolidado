@@ -122,6 +122,21 @@ def preparar(grupo, df, embudo, sql, formulas):
         })
 
     valores = {c: [a_json(v) for v in df[c].tolist()] for c in columnas}
+    # filtro obligatorio para exportar (una sola opción), como en la ventana
+    etiquetas_filtro = {c: e for e, c in grupo.FILTROS_VENTANA if c in columnas}
+    obligatorio = getattr(grupo, "FILTRO_OBLIGATORIO_EXPORTAR", None)
+    obligatorio = obligatorio if obligatorio in etiquetas_filtro else None
+    aviso_exportar = ddmrp_v1_excel.aviso_filtro_exportar(
+        grupo.NOMBRE, etiquetas_filtro[obligatorio],
+        sorted(v for v in df[obligatorio].dropna().astype(str).str.strip().unique() if v)) if obligatorio else ""
+    # formato de cada columna (el mismo de la ventana y el Excel: ddmrp_v1_excel.FORMATO_COLUMNAS);
+    # las fechas viajan como aaaa-mm-dd (para ordenar) y la página las muestra como dd/mm/aaaa
+    formatos = {}
+    for c in columnas:
+        if c in ddmrp_v1_excel.FORMATO_COLUMNAS:
+            formatos[c] = list(ddmrp_v1_excel.FORMATO_COLUMNAS[c])
+        elif df[c].map(lambda v: isinstance(v, (dt.date, dt.datetime, pd.Timestamp))).any():
+            formatos[c] = list(ddmrp_v1_excel.FORMATO_FECHA)
     pagina = {
         "nombre": grupo.NOMBRE,
         "archivo_formulas": f"grupos\\{grupo.CARPETA.name}\\formulas.sql",
@@ -130,6 +145,8 @@ def preparar(grupo, df, embudo, sql, formulas):
         "nombres_encabezado": dict(getattr(grupo, "NOMBRES_ENCABEZADO", {}) or {}),
         "numericas": numericas,
         "valores": valores,
+        "formatos": formatos,
+        "decimales": ddmrp_v1_excel.DECIMALES,
         "color_fila": color_fila.tolist(),
         "colores_fila": [[n, c, e] for n, c, e, _ in colores_fila],
         "grupos": grupos,
@@ -142,10 +159,13 @@ def preparar(grupo, df, embudo, sql, formulas):
         "sql": sql,
         "formulas": lista_formulas,
         "tiene_validacion": bool(getattr(grupo, "FORMULAS_EXCEL_VALIDACION", None)),
+        "filtro_obligatorio": obligatorio,
+        "aviso_exportar": aviso_exportar,
     }
     crudo = json.dumps(pagina, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
     return {"df": df, "color_fila": color_fila, "fecha": fecha, "grupos": grupos, "ancla": ancla,
             "ocultas": pagina["ocultas"], "colores_fila": colores_fila, "filtros_ventana": pagina["filtros_ventana"],
+            "filtro_obligatorio": obligatorio, "aviso_exportar": aviso_exportar,
             "json": crudo, "json_gz": gzip.compress(crudo, 5)}
 
 
@@ -218,6 +238,9 @@ class Estado:
         abiertos = cuerpo.get("abiertos", {})
         grupos = [dict(gr, abierto=bool(abiertos.get(gr["nombre"], gr["abierto"]))) for gr in d["grupos"]]
         filtros = cuerpo.get("filtros", {})
+        if d["filtro_obligatorio"] and not ddmrp_v1_excel.filtro_exportar_ok(
+                [str(v) for v in filtros.get(d["filtro_obligatorio"], [])]):
+            raise ValueError(d["aviso_exportar"])
         # filtros aplicados (en texto, como VentanaDDMRP.filtros_aplicados) y empresas para el nombre del archivo
         lineas = []
         if str(cuerpo.get("buscar", "")).strip():
@@ -230,7 +253,8 @@ class Estado:
                     else f"{len(empresas)} EMPRESAS")
         hoy = dt.date.today().strftime("%d-%m-%Y")
         nombre = (NOMBRE_VALIDACION if validacion else NOMBRE_EXCEL).format(
-            fecha=hoy, grupo=getattr(g, "NOMBRE_EXCEL", g.NOMBRE), empresas=empresas)
+            fecha=hoy, grupo=getattr(g, "NOMBRE_EXCEL", g.NOMBRE), empresas=empresas,
+            linea=f" ({filtros[d['filtro_obligatorio']][0]})" if d["filtro_obligatorio"] else "")
         nombre = re.sub(r'[\\/:*?"<>|]', "-", nombre)
         with tempfile.TemporaryDirectory() as carpeta:
             ruta = Path(carpeta) / "reporte.xlsx"
@@ -238,7 +262,8 @@ class Estado:
                 ruta, df.loc[indices], d["color_fila"].loc[indices].tolist(), d["colores_fila"], grupos,
                 [] if cuerpo.get("ver_ocultas") else d["ocultas"], d["ancla"], d["fecha"],
                 formulas_excel=getattr(g, "FORMULAS_EXCEL_VALIDACION", None) if validacion else None,
-                filtros_aplicados=lineas, nombres_encabezado=getattr(g, "NOMBRES_ENCABEZADO", None))
+                filtros_aplicados=lineas, nombres_encabezado=getattr(g, "NOMBRES_ENCABEZADO", None),
+                quitar_columnas=() if validacion else ddmrp_v1_excel.COLUMNAS_FUERA_EXPORTAR)
             return nombre, ruta.read_bytes()
 
 
@@ -697,7 +722,8 @@ async function api(metodo, url, cuerpo) {
   return r.json();
 }
 
-// Números como en la ventana: 2, 4 o "Todos" los decimales (hasta 10), con separador de miles
+// Cómo se ve cada valor: con el formato de su columna, igual que la ventana (FORMATO_COLUMNAS de
+// ddmrp_v1_excel.py; las demás con 2 decimales). "Todos" = el número completo (pestaña Cálculos).
 const FORMATOS = {};
 function formateador(dec) {
   if (!FORMATOS[dec]) FORMATOS[dec] = dec === "Todos"
@@ -705,10 +731,18 @@ function formateador(dec) {
     : new Intl.NumberFormat("en-US", {minimumFractionDigits: +dec, maximumFractionDigits: +dec});
   return FORMATOS[dec];
 }
-function aTexto(v, dec) {
+function aTexto(v, formato) {                                // formato: [tipo, decimales] o "Todos"
   if (v === null || v === undefined) return "";
   if (typeof v === "boolean") return v ? "SI" : "NO";
-  if (typeof v === "number") return formateador(dec).format(v);
+  if (typeof v === "number") {
+    if (formato === "Todos") return formateador("Todos").format(v);
+    const [tipo, dec] = formato || ["numero", 2];
+    if (tipo === "dolar") return (v < 0 ? "-$" : "$") + formateador(dec).format(Math.abs(v));
+    if (tipo === "porcentaje") return formateador(dec).format(v) + "%";      // el valor ya viene *100
+    return formateador(dec).format(v);
+  }
+  const f = formato && formato[0] === "fecha" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v).trim());
+  if (f) return `${f[3]}/${f[2]}/${f[1]}`;                   // aaaa-mm-dd -> dd/mm/aaaa
   return String(v).trim();
 }
 function aNumero(v) {                                         // como pd.to_numeric(errors="coerce")
@@ -971,7 +1005,7 @@ class Filtro {
 class Panel {
   constructor(i, cont, p) {
     this.i = i; this.cont = cont;
-    this.decimales = "2"; this.orden = {}; this.verOcultas = false; this.buscado = "";
+    this.orden = {}; this.verOcultas = false; this.buscado = "";
     this.anchos = {}; this.lineas = {}; this.seleccion = new Set(); this.anclaSel = null;
     this.itemEjemplo = null; this.formulaActual = null; this.actualizando = false; this.indices = [];
     this.cargarDatos(p, true);
@@ -1000,11 +1034,11 @@ class Panel {
   }
 
   prepararTextos() {                                          // texto de cada celda y texto para el buscador
-    const dec = this.decimales;
+    const numero = ["numero", this.p.decimales];
     this.textos = {};
     for (const c of this.columnas) {
-      const v = this.vals[c], t = new Array(this.n);
-      for (let r = 0; r < this.n; r++) t[r] = aTexto(v[r], dec);
+      const v = this.vals[c], t = new Array(this.n), formato = (this.p.formatos || {})[c] || numero;
+      for (let r = 0; r < this.n; r++) t[r] = aTexto(v[r], formato);
       this.textos[c] = t;
     }
     const cols = this.columnas.map(c => this.textos[c]), b = new Array(this.n);
@@ -1153,12 +1187,9 @@ class Panel {
     this.inpBuscar = h("input", {type: "search", class: "buscar", placeholder: "🔍  Buscar en todo: código, descripción, marca, proveedor...",
                                  oninput: () => { this.buscado = this.inpBuscar.value; this.filtrar(); }});
     this.lblActivos = h("div", {class: "contador", style: "display:none"});
-    this.selDec = h("select", {title: "Cuántos decimales se ven (el cálculo siempre usa todos)", onchange: () => this.cambiarDecimales()},
-                    ...["2", "4", "Todos"].map(o => h("option", {value: o}, o)));
     this.chkOcultas = h("input", {type: "checkbox", onchange: () => { this.verOcultas = this.chkOcultas.checked; this.aplicarColumnas(); }});
     const fila1 = h("div", {class: "fila1"}, this.inpBuscar, this.lblActivos,
       h("button", {onclick: () => this.limpiar()}, "✕  Limpiar filtros"), separador(),
-      h("span", {class: "campo"}, "DECIMALES"), this.selDec,
       h("label", {class: "check"}, this.chkOcultas, "Mostrar columnas ocultas"), h("div", {class: "estirar"}), separador(),
       h("button", {class: "exportar", title: "Guarda lo que se ve (filtros y orden actuales) con el formato del Excel final", onclick: () => this.exportar(false)}, "Exportar a Excel"),
       this.p.tiene_validacion ? h("button", {title: "Excel con las fórmulas del Excel original y la hoja VALIDACIÓN (fórmula de Excel vs programa)", onclick: () => this.exportar(true)}, "Excel de validación") : null);
@@ -1450,12 +1481,6 @@ class Panel {
     this.estado(`Mostrando ${fmt(this.indices.length)} de ${fmt(this.n)} ítems   ·   'Exportar a Excel' guarda solo lo filtrado, en el orden actual`);
   }
 
-  cambiarDecimales() {                                        // vuelve a escribir la tabla (no recalcula)
-    this.decimales = this.selDec.value;
-    esperando(true);
-    setTimeout(() => { try { this.prepararTextos(); this.filtrar(); } finally { esperando(false); } }, 10);
-  }
-
   abrirCerrar(g) { g.abierto = !g.abierto; this.aplicarColumnas(); }
 
   limpiar() {
@@ -1467,6 +1492,11 @@ class Panel {
   // ----------------------------------------------------------------------- Exportar a Excel / Excel de validación
   async exportar(validacion) {
     const titulo = validacion ? "Excel de validación" : "Exportar a Excel";
+    const obligatorio = this.p.filtro_obligatorio;              // hay que elegir UNA opción en ese filtro
+    if (obligatorio && this.filtros[obligatorio]) {
+      const e = this.filtros[obligatorio].elegidos;
+      if (!(e.length === 1 && e[0] !== VACIO)) { await mensaje(titulo, this.p.aviso_exportar); return; }
+    }
     const n = this.indices.length;
     this.estado(`Exportando ${fmt(n)} ítems a Excel...`);
     esperando(true);
