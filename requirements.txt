@@ -1,21 +1,10 @@
-certifi==2026.7.22
-charset-normalizer==3.5.1
-et_xmlfile==2.0.0
-hdbcli==2.29.25
-idna==3.19
-numpy==2.5.2
-openpyxl==3.1.5
-pandas==3.0.5
-psycopg2-binary==2.9.12
-psycopg2==2.9.12
-PySide6-Essentials==6.12.0
-python-dateutil==2.9.0.post0
-python-dotenv==1.2.3
-PyYAML==6.0.3
-requests==2.34.2
-shiboken6==6.12.0
-six==1.17.0
-SQLAlchemy==2.1.8
-tzdata==2026.3
-urllib3==2.7.0
-xlsxwriter==3.2.9
+# DDMRP consolidado v1 - librerías que usa el programa (versiones probadas, Python 3.13)
+# Instalar:  python -m pip install -r requirements.txt
+# (las librerías que estas necesitan, como python-dateutil, tzdata, et_xmlfile o shiboken6, se instalan solas)
+
+pandas==3.0.5               # tablas de datos
+numpy==2.5.2                # cálculos sobre las tablas
+psycopg2==2.9.13            # conexión al DWH (PostgreSQL)
+hdbcli==2.29.25             # conexión a SAP HANA (tablas_resumen\ddmrp_bodega.py)
+openpyxl==3.1.5             # Exportar a Excel y Excel de validación
+PySide6-Essentials==6.12.0  # ventana de escritorio

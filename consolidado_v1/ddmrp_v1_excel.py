@@ -15,11 +15,9 @@
 # las lleva todas (sus fórmulas las usan). Solo se quitan del archivo: los cálculos no cambian.
 #
 # EXCEL DE VALIDACIÓN (botón "Excel de validación", formulas_excel = FORMULAS_EXCEL_VALIDACION):
-#   el mismo Excel, pero las columnas que en el Excel original son fórmulas van como FÓRMULAS DE EXCEL
-#   (Excel las calcula al abrir), y se agregan dos hojas:
-#     VALIDACIÓN        por ítem y columna: "OK" si la fórmula de Excel da lo mismo que el programa,
-#                       "DIF" si no (en rojo). Fila 1: cuántos "DIF" hay en cada columna.
-#     VALORES PROGRAMA  lo que calculó el programa (SQL) en esas columnas, misma fila que en Sheet1
+#   el mismo Excel, pero las columnas de FORMULAS_EXCEL_VALIDACION (grupo.py) van como FÓRMULAS DE EXCEL
+#   (Excel las calcula al abrir), y se agrega la hoja:
+#     LÓGICA EMPRESAS   qué empresa importa y cuál comercializa en la homologación (LOGICA_EMPRESAS de grupo.py)
 # =============================================================================
 import datetime as dt
 import re
@@ -28,7 +26,6 @@ from decimal import ROUND_HALF_UP, Decimal
 import numpy as np
 import pandas as pd
 from openpyxl import Workbook
-from openpyxl.formatting.rule import CellIsRule
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -128,7 +125,7 @@ COLOR_DATOS = {
     "# MESES EN STOCK TOTALSEGUN ADU": AZUL, "# MES INV TOTAL SEGUN DEMANDA 90D": AZUL,
     "# MESES EN STOCK TOTAL CON MAX ADU": AZUL, "# MES DE STOCK PROYECT MAX ADU DLT": AZUL, "VALIDADOR": AZUL,
     "MESES EN PISO X CATEGORIA": AZUL, "MESES EN PISO + DLT X CATEGORIA CON MAX ADU": AZUL,
-    "MESES X PEDIR TOTAL": AZUL, "MESES X PEDIR PARA PISO": AZUL,
+    "MESES X PEDIR TOTAL": AZUL, "MESES POR PEDIR TOTAL AJUSTADO A PISO": AZUL, "MESES X PEDIR": AZUL,
 }
 # solo el encabezado
 COLOR_ENCABEZADO = {c: AMARILLO for c in [
@@ -136,7 +133,8 @@ COLOR_ENCABEZADO = {c: AMARILLO for c in [
     "# MESES EN TRANSITO", "# MESES EN PEDIDOS", "# MESES EN BACK ORDERS", "# MESES EN STOCK TOTALSEGUN ADU",
     "# MES INV TOTAL SEGUN DEMANDA 90D", "# MESES EN STOCK TOTAL CON MAX ADU", "STOCK PROYECTADO DLT CON MAX ADU",
     "# MES DE STOCK PROYECT MAX ADU DLT", "VALIDADOR", "MESES EN PISO X CATEGORIA",
-    "MESES EN PISO + DLT X CATEGORIA CON MAX ADU", "MESES X PEDIR TOTAL", "MESES X PEDIR PARA PISO",
+    "MESES EN PISO + DLT X CATEGORIA CON MAX ADU", "MESES X PEDIR TOTAL", "MESES POR PEDIR TOTAL AJUSTADO A PISO",
+    "MESES X PEDIR",
     "TAMAÑO 3 MESES SEGÚN MAX ADU", "PEDIDO ESTANDAR DDMRP", "FLUJO NETO (NFP) AJUSTADO", "PEDIDO AJUSTADO DDMRP",
     "FLUJO NETO (NFP) AJUSTADO JP", "PEDIDO AJUSTADO DDMRP JP", "# DE MESES DEL PEDIDO SEGÚN MAX ADU"]}
 COLOR_ENCABEZADO.update({"PEDIDO ESTANDAR DDMRP AJUS TAMAÑO MAX 3 MESES": AZUL_AGUA_CLARO,
@@ -160,13 +158,13 @@ def aviso_filtro_exportar(nombre_grupo, etiqueta, valores):
 # Columnas que NO van en "Exportar a Excel" (los 3 grupos). Se siguen calculando y se ven en la ventana y
 # en la web; el Excel de validación las lleva todas. Van con el nombre interno (LÍNEA NEGOCIO = GRUPO).
 COLUMNAS_FUERA_EXPORTAR = [
-    "CODIGO_ITEM", "COD. PROV1", "COD. PROV2", "PROV2",
-    "GRUPO",                                                             # LÍNEA NEGOCIO
+    "COD. PROV1", "COD. PROV2", "PROV2",
+    "GRUPO",                                                            # LÍNEA NEGOCIO
     "ADU BASE", "ADU 90 DÍAS", "MAX ADU", "ADU SIN PICOS", "MESES STOCK EN SEGÚN ADU",
     "# MESES EN TRANSITO", "# MESES EN PEDIDOS", "# MESES EN BACK ORDERS",
     "# MESES EN STOCK TOTALSEGUN ADU", "# MES INV TOTAL SEGUN DEMANDA 90D", "# MES DE STOCK PROYECT MAX ADU DLT",
     "VALIDADOR", "MESES EN PISO X CATEGORIA", "MESES EN PISO + DLT X CATEGORIA CON MAX ADU",
-    "MESES X PEDIR TOTAL", "MESES X PEDIR PARA PISO", "LTF", "VF",
+    "MESES X PEDIR TOTAL", "MESES POR PEDIR TOTAL AJUSTADO A PISO", "LTF", "VF",   # MESES X PEDIR sí va
     "ZONA ROJA BASE", "ZONA ROJA SEGURIDAD", "ZONA ROJA (TOR)", "ZONA AMARILLA", "LIMITE ZONA AMARILLA (TOY)",
     "ZONA VERDE", "TAMAÑO BUFFER (TOG)", "FLUJO NETO (NFP)", "TAMAÑO 3 MESES SEGÚN MAX ADU",
     "PEDIDO ESTANDAR DDMRP", "PEDIDO ESTANDAR DDMRP AJUS TAMAÑO MAX 3 MESES",
@@ -189,7 +187,7 @@ FORMATO_NUMERO = {
     "# MESES EN PEDIDOS": "0.00", "# MESES EN BACK ORDERS": "0.00", "# MESES EN STOCK TOTALSEGUN ADU": "0.00",
     "# MESES EN STOCK TOTAL CON MAX ADU": "0.00", "# MES DE STOCK PROYECT MAX ADU DLT": "0.00",
     "MESES EN PISO X CATEGORIA": "0.00", "MESES EN PISO + DLT X CATEGORIA CON MAX ADU": "0.00",
-    "MESES X PEDIR TOTAL": "0.00", "MESES X PEDIR PARA PISO": "0.00",
+    "MESES X PEDIR TOTAL": "0.00", "MESES POR PEDIR TOTAL AJUSTADO A PISO": "0.00", "MESES X PEDIR": "0.00",
     "ZONA ROJA BASE": "0", "ZONA ROJA SEGURIDAD": "0", "ZONA ROJA (TOR)": "0", "ZONA AMARILLA": "0",
     "LIMITE ZONA AMARILLA (TOY)": "0", "ZONA VERDE": "0", "TAMAÑO BUFFER (TOG)": "0", "FLUJO NETO (NFP)": "0",
     "TAMAÑO 3 MESES SEGÚN MAX ADU": "#,##0", "PEDIDO ESTANDAR DDMRP": "#,##0",
@@ -225,9 +223,7 @@ ANCHOS = {
 ALTO_ENCABEZADO = 86.4
 
 HOJA_EXPLICACION = "EXPLICACIÓN COLORES"
-HOJA_VALORES     = "VALORES PROGRAMA"
-HOJA_VALIDACION  = "VALIDACIÓN"
-TOLERANCIA       = "0.000001"      # diferencia máxima para decir que dos números son iguales
+HOJA_EMPRESAS    = "LÓGICA EMPRESAS"
 FILA = "\x00"                      # marca del número de fila dentro de una fórmula
 
 
@@ -256,7 +252,7 @@ def _valor(v):
 
 
 def exportar(ruta, df, color_fila, colores_fila, grupos, ocultas, ancla=None, fecha_datos=None, formulas_excel=None,
-             filtros_aplicados=(), nombres_encabezado=None, quitar_columnas=()):
+             filtros_aplicados=(), nombres_encabezado=None, quitar_columnas=(), logica_empresas=None):
     """Guarda df (las filas y columnas a exportar, en orden) en ruta.
        color_fila:   nombre del color de cada fila ("" = sin color), mismo índice que df
        colores_fila: [(nombre, "#RRGGBB", explicación, condición)] (de ddmrp_consolidado_v1.py)
@@ -266,11 +262,14 @@ def exportar(ruta, df, color_fila, colores_fila, grupos, ocultas, ancla=None, fe
        formulas_excel: {columna: fórmula de Excel con [COLUMNA]} -> Excel de validación (ver arriba)
        filtros_aplicados: filtros puestos en la ventana (texto); se anotan en la hoja EXPLICACIÓN COLORES
        nombres_encabezado: {columna: nombre que se muestra en el encabezado} (ej. GRUPO -> LÍNEA NEGOCIO)
-       quitar_columnas: columnas que no van en el archivo ("Exportar a Excel": COLUMNAS_FUERA_EXPORTAR)"""
+       quitar_columnas: columnas que no van en el archivo ("Exportar a Excel": COLUMNAS_FUERA_EXPORTAR)
+       logica_empresas: {"titulo", "encabezados", "filas"} -> hoja LÓGICA EMPRESAS (solo Excel de validación)"""
     df = df.drop(columns=[c for c in quitar_columnas if c in df.columns])
     columnas = list(df.columns)
     pos = {c: i + 1 for i, c in enumerate(columnas)}
-    formulas_excel = {c: f for c, f in (formulas_excel or {}).items() if c in pos}
+    # en el orden de las columnas del reporte
+    formulas_excel = dict(sorted(((c, f) for c, f in (formulas_excel or {}).items() if c in pos),
+                                 key=lambda cf: pos[cf[0]]))
     plantillas = {pos[c]: plantilla_formula(f, pos) for c, f in formulas_excel.items()}   # n° de columna -> fórmula
     ultima_fila = len(df) + 2
     relleno = lambda color: PatternFill("solid", fgColor=color.lstrip("#").upper())
@@ -345,68 +344,22 @@ def exportar(ruta, df, color_fila, colores_fila, grupos, ocultas, ancla=None, fe
     for k, linea in enumerate(filtros_aplicados or ["Ninguno: se exportaron todos los ítems"], start=1):
         hoja.cell(fila + k, 1, "   " + linea)
 
-    if formulas_excel:
-        _hojas_validacion(wb, df, list(formulas_excel), pos, ultima_fila)
+    if formulas_excel and logica_empresas:
+        _hoja_empresas(wb, logica_empresas)
     wb.save(ruta)
     return ruta
 
 
-def _encabezados(hoja, nombres):
-    for j, col in enumerate(nombres, start=1):
-        celda = hoja.cell(2, j, col)
+def _hoja_empresas(wb, logica):
+    """Hoja LÓGICA EMPRESAS: título en la fila 1 y la tabla desde la fila 2 (solo texto)."""
+    hoja = wb.create_sheet(HOJA_EMPRESAS)
+    hoja.cell(1, 1, logica["titulo"]).font = Font(bold=True)
+    for j, texto in enumerate(logica["encabezados"], start=1):
+        celda = hoja.cell(2, j, texto)
         celda.font, celda.fill = Font(bold=True), PatternFill("solid", fgColor=GRIS_CLARO)
         celda.alignment = Alignment(wrap_text=True, vertical="center")
-        hoja.column_dimensions[get_column_letter(j)].width = 40 if col == "DESCRIPCION" else 14
-    hoja.row_dimensions[2].height = ALTO_ENCABEZADO
-
-
-def _hojas_validacion(wb, df, cols, pos, ultima_fila):
-    """Hojas VALIDACIÓN y VALORES PROGRAMA (ver arriba). Las filas son las mismas que en Sheet1."""
-    fijas = [c for c in ["EMPRESA", "CODIGO_ITEM", "DESCRIPCION"] if c in pos]
-    n = len(fijas)
-
-    # VALORES PROGRAMA: lo que calculó el programa, con todos los decimales
-    valores = wb.create_sheet(HOJA_VALORES)
-    valores.cell(1, 1, "Valores calculados por el programa (SQL), con todos los decimales").font = Font(italic=True)
-    _encabezados(valores, fijas + cols)
-    for r, fila in enumerate(df[fijas + cols].itertuples(index=False, name=None), start=3):
-        for j, v in enumerate(fila, start=1):
-            valores.cell(r, j, _valor(v))
-    valores.freeze_panes = f"{get_column_letter(n + 1)}3"
-
-    # VALIDACIÓN: fórmula de Excel (Sheet1) vs valor del programa, celda por celda
-    hoja = wb.create_sheet(HOJA_VALIDACION, 1)                       # segunda hoja, junto a Sheet1
-    col_total = n + 1                                                # cuántos "DIF" tiene el ítem
-    _encabezados(hoja, fijas + ["# DIF DEL ÍTEM"] + cols)
-    comparar = []
-    for k, col in enumerate(cols):
-        a = f"Sheet1!{get_column_letter(pos[col])}{FILA}"                       # fórmula de Excel
-        b = f"'{HOJA_VALORES}'!{get_column_letter(n + 1 + k)}{FILA}"            # valor del programa
-        comparar.append(
-            f'=IF(ISERROR({a}),IF(ISERROR({b}),"OK",IF({b}="#¡VALOR!","OK","DIF")),'
-            f'IF(AND(ISNUMBER({a}),ISNUMBER({b})),IF(ABS({a}-{b})<={TOLERANCIA},"OK","DIF"),'
-            f'IF(({a}&"")=({b}&""),"OK","DIF")))')
-    primera_col, ultima_col = get_column_letter(n + 2), get_column_letter(n + 1 + len(cols))
-    for r in range(3, ultima_fila + 1):
-        for j in range(1, n + 1):
-            hoja.cell(r, j, f"=Sheet1!{get_column_letter(pos[fijas[j - 1]])}{r}")
-        hoja.cell(r, col_total, f'=COUNTIF({primera_col}{r}:{ultima_col}{r},"DIF")')
-        for k, formula in enumerate(comparar):
-            hoja.cell(r, n + 2 + k, formula.replace(FILA, str(r)))
-    # fila 1: ítems con alguna diferencia y cuántos "DIF" hay en cada columna
-    negrita = Font(bold=True)
-    hoja.cell(1, n, "# DIF:").font = negrita
-    letra_total = get_column_letter(col_total)
-    hoja.cell(1, col_total, f'=COUNTIF({letra_total}3:{letra_total}{ultima_fila},">0")').font = negrita
-    for k in range(len(cols)):
-        letra = get_column_letter(n + 2 + k)
-        hoja.cell(1, n + 2 + k, f'=COUNTIF({letra}3:{letra}{ultima_fila},"DIF")').font = negrita
-    rojo = PatternFill("solid", fgColor="F4A7A7")
-    hoja.conditional_formatting.add(f"{primera_col}3:{ultima_col}{ultima_fila}",
-                                    CellIsRule(operator="equal", formula=['"DIF"'], fill=rojo))
-    hoja.conditional_formatting.add(f"{letra_total}1:{ultima_col}1",
-                                    CellIsRule(operator="greaterThan", formula=["0"], fill=rojo))
-    hoja.conditional_formatting.add(f"{letra_total}3:{letra_total}{ultima_fila}",
-                                    CellIsRule(operator="greaterThan", formula=["0"], fill=rojo))
-    hoja.auto_filter.ref = f"A2:{ultima_col}{ultima_fila}"
-    hoja.freeze_panes = f"{get_column_letter(col_total + 1)}3"
+    for r, fila in enumerate(logica["filas"], start=3):
+        for j, texto in enumerate(fila, start=1):
+            hoja.cell(r, j, texto).alignment = Alignment(wrap_text=True, vertical="top")
+    for j, ancho in enumerate(logica.get("anchos", ()), start=1):
+        hoja.column_dimensions[get_column_letter(j)].width = ancho

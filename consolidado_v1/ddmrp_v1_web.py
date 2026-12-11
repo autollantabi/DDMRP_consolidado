@@ -263,7 +263,8 @@ class Estado:
                 [] if cuerpo.get("ver_ocultas") else d["ocultas"], d["ancla"], d["fecha"],
                 formulas_excel=getattr(g, "FORMULAS_EXCEL_VALIDACION", None) if validacion else None,
                 filtros_aplicados=lineas, nombres_encabezado=getattr(g, "NOMBRES_ENCABEZADO", None),
-                quitar_columnas=() if validacion else ddmrp_v1_excel.COLUMNAS_FUERA_EXPORTAR)
+                quitar_columnas=() if validacion else ddmrp_v1_excel.COLUMNAS_FUERA_EXPORTAR,
+                logica_empresas=getattr(g, "LOGICA_EMPRESAS", None) if validacion else None)
             return nombre, ruta.read_bytes()
 
 
@@ -1192,7 +1193,7 @@ class Panel {
       h("button", {onclick: () => this.limpiar()}, "✕  Limpiar filtros"), separador(),
       h("label", {class: "check"}, this.chkOcultas, "Mostrar columnas ocultas"), h("div", {class: "estirar"}), separador(),
       h("button", {class: "exportar", title: "Guarda lo que se ve (filtros y orden actuales) con el formato del Excel final", onclick: () => this.exportar(false)}, "Exportar a Excel"),
-      this.p.tiene_validacion ? h("button", {title: "Excel con las fórmulas del Excel original y la hoja VALIDACIÓN (fórmula de Excel vs programa)", onclick: () => this.exportar(true)}, "Excel de validación") : null);
+      this.p.tiene_validacion ? h("button", {title: "Excel con las fórmulas como fórmulas de Excel y la hoja LÓGICA EMPRESAS", onclick: () => this.exportar(true)}, "Excel de validación") : null);
     const rejilla = h("div", {class: "rejilla-filtros", style: `grid-template-columns:repeat(${this.filtrosVentana.length},minmax(90px,1fr))`});
     this.filtros = {};
     for (const [nombre] of this.filtrosVentana) rejilla.append(h("div", {class: "campo"}, nombre.toUpperCase()));
@@ -1514,9 +1515,7 @@ class Panel {
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       esperando(false);
       this.textoEstado();
-      const extra = validacion ? "\n\nEn la hoja VALIDACIÓN: 'OK' = la fórmula de Excel da lo mismo que el programa, " +
-                                 "'DIF' (rojo) = diferente. La fila 1 dice cuántas diferencias hay por columna." : "";
-      await mensaje(titulo, `Se exportaron ${fmt(n)} ítems a:\n${nombre}\n\n(se guardó en la carpeta de descargas del navegador)${extra}`);
+      await mensaje(titulo, `Se exportaron ${fmt(n)} ítems a:\n${nombre}\n\n(se guardó en la carpeta de descargas del navegador)`);
     } catch (e) {
       esperando(false);
       this.textoEstado();

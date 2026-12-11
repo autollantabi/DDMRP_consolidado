@@ -386,7 +386,7 @@ AYUDA = [
     (r"ESBLANCO\(", "<b>ESBLANCO</b>(x) = x está vacío."),
     (r"MAYUSC\(|ESPACIOS\(", "<b>MAYUSC</b>(x) = en mayúsculas;  <b>ESPACIOS</b>(x) = sin espacios en los extremos."),
     (r"TEXTO\(", "<b>TEXTO</b>(x) = el número como texto."),
-    (r"VACÍO(?!\()", "<b>VACÍO</b> = sin valor. En el reporte, los pedidos y MESES X PEDIR PARA PISO vacíos se muestran "
+    (r"VACÍO(?!\()", "<b>VACÍO</b> = sin valor. En el reporte, los pedidos y MESES X PEDIR vacíos se muestran "
                      "como E (como el \"E\" del Excel)."),
     (r" & ", "<b>a &amp; b</b> = une los textos."),
 ]

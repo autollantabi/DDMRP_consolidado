@@ -17,8 +17,8 @@
 #                     leer datos y fórmulas), y filtros fijos del DDMRP (tarjetas)
 #   Pestañas:
 #     Datos del ítem  indicadores, filtros, botones Exportar a Excel y Excel de validación (las columnas
-#                     con fórmula en el Excel original van como fórmulas de Excel y se comparan con el
-#                     programa en la hoja VALIDACIÓN), leyenda de colores y la tabla
+#                     con fórmula van como fórmulas de Excel, más la hoja LÓGICA EMPRESAS),
+#                     leyenda de colores y la tabla
 #                     (arriba de los encabezados, los grupos con botones + / - como en Excel; las
 #                     columnas hasta la anclada no se mueven al desplazarse a la derecha y las dos
 #                     partes de la tabla bajan juntas con UNA sola barra; clic en un encabezado para ordenar)
@@ -760,12 +760,14 @@ class VentanaDDMRP:
     def __init__(self, df, embudo, filtros_ddmrp, sql, formulas, grupos_columnas, filtros_ventana,
                  columnas_ocultas=(), colores_fila=(), indicadores=(), columna_ancla=None, recargar=None,
                  formulas_excel=None, nombre="LLANTAS", nombre_excel="NEUMATICOS", archivo_formulas="formulas.sql",
-                 actualizar_resumenes=None, principal=None, nombres_encabezado=None, filtro_obligatorio=None):
+                 actualizar_resumenes=None, principal=None, nombres_encabezado=None, filtro_obligatorio=None,
+                 logica_empresas=None):
         """recargar: función que vuelve a leer todo (datos del ítem y cálculos) y devuelve
         (df, embudo, sql, formulas). La usa el botón 'Solo recalcular'.
         actualizar_resumenes(avance): corre las tablas resumen; devuelve [(nombre, error)] de las que fallaron.
         La usa el botón 'Actualizar todo' (antes de recalcular).
         formulas_excel: {columna: fórmula de Excel} para el botón 'Excel de validación'.
+        logica_empresas: hoja LÓGICA EMPRESAS del Excel de validación (LOGICA_EMPRESAS de grupo.py).
         filtro_obligatorio: columna de un filtro de la ventana en la que hay que elegir UNA opción para exportar.
         nombre / nombre_excel / archivo_formulas: del grupo de producto (título, nombre del Excel y textos).
         principal: la VentanaGrupos que la contiene (None = ventana sola, como antes)."""
@@ -775,6 +777,7 @@ class VentanaDDMRP:
         self.actualizar_resumenes = actualizar_resumenes
         self.recargar = recargar
         self.formulas_excel = dict(formulas_excel or {})
+        self.logica_empresas = logica_empresas
         self.nombres_encabezado = dict(nombres_encabezado or {})   # columna -> nombre que se muestra (ventana y Excel)
         self.filtros_ddmrp = filtros_ddmrp
         self.colores_fila = list(colores_fila)
@@ -1088,7 +1091,7 @@ class VentanaDDMRP:
         fila.addWidget(boton)
         if self.formulas_excel:
             boton = QPushButton("Excel de validación")
-            boton.setToolTip("Excel con las fórmulas del Excel original y la hoja VALIDACIÓN (fórmula de Excel vs programa)")
+            boton.setToolTip("Excel con las fórmulas como fórmulas de Excel y la hoja LÓGICA EMPRESAS")
             boton.clicked.connect(lambda: self.exportar(validacion=True))
             fila.addWidget(boton)
         capa_panel.addLayout(fila)
@@ -1756,7 +1759,7 @@ class VentanaDDMRP:
 
     def exportar(self, validacion=False, ruta=None):
         """Exporta a Excel lo que se ve (filas filtradas, en el mismo orden) con el formato del Excel final.
-        validacion=True: Excel de validación (columnas con fórmulas de Excel + hojas VALIDACIÓN y VALORES PROGRAMA)."""
+        validacion=True: Excel de validación (columnas con fórmulas de Excel + hoja LÓGICA EMPRESAS)."""
         titulo = "Excel de validación" if validacion else "Exportar a Excel"
         if self.filtro_obligatorio and not ddmrp_v1_excel.filtro_exportar_ok(self.filtros[self.filtro_obligatorio].elegidos):
             etiqueta_filtro = dict((c, e) for e, c in self.filtros_ventana)[self.filtro_obligatorio]
@@ -1783,7 +1786,8 @@ class VentanaDDMRP:
                 self.grupos, [] if self.ver_ocultas.isChecked() else self.ocultas, self.columna_ancla, self.fecha_datos,
                 formulas_excel=self.formulas_excel if validacion else None,
                 filtros_aplicados=self.filtros_aplicados(), nombres_encabezado=self.nombres_encabezado,
-                quitar_columnas=() if validacion else ddmrp_v1_excel.COLUMNAS_FUERA_EXPORTAR)
+                quitar_columnas=() if validacion else ddmrp_v1_excel.COLUMNAS_FUERA_EXPORTAR,
+                logica_empresas=self.logica_empresas if validacion else None)
         except PermissionError:
             QApplication.restoreOverrideCursor()
             QMessageBox.critical(self.root, titulo, f"No se pudo guardar (¿está abierto en Excel?):\n{ruta}")
@@ -1795,10 +1799,8 @@ class VentanaDDMRP:
         finally:
             self._texto_estado()
         QApplication.restoreOverrideCursor()
-        extra = ("\n\nEn la hoja VALIDACIÓN: 'OK' = la fórmula de Excel da lo mismo que el programa, "
-                 "'DIF' (rojo) = diferente. La fila 1 dice cuántas diferencias hay por columna." if validacion else "")
         respuesta = QMessageBox.question(self.root, titulo,
-                                         f"Se exportaron {len(self.indices):,} ítems a:\n{ruta}{extra}\n\n¿Abrir el archivo?")
+                                         f"Se exportaron {len(self.indices):,} ítems a:\n{ruta}\n\n¿Abrir el archivo?")
         if respuesta == QMessageBox.Yes:
             os.startfile(ruta)
 
@@ -2048,6 +2050,7 @@ class VentanaGrupos:
                     formulas_excel=getattr(g, "FORMULAS_EXCEL_VALIDACION", None),
                     nombres_encabezado=getattr(g, "NOMBRES_ENCABEZADO", None),
                     filtro_obligatorio=getattr(g, "FILTRO_OBLIGATORIO_EXPORTAR", None),
+                    logica_empresas=getattr(g, "LOGICA_EMPRESAS", None),
                     nombre=g.NOMBRE, nombre_excel=getattr(g, "NOMBRE_EXCEL", g.NOMBRE),
                     archivo_formulas=f"grupos\\{g.CARPETA.name}\\formulas.sql",
                     actualizar_resumenes=self.actualizar_tablas_resumen, principal=self)
