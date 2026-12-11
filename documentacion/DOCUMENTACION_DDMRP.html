@@ -5,48 +5,148 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Documentación técnica – DDMRP Consolidado v1 (Grupo Vii)</title>
 <style>
-:root { --texto:#1b1f24; --suave:#5d6673; --borde:#e1e5ea; --acento:#2457c5; --fondo-cod:#f2f4f7; --cabecera:#eef2f8; }
+:root {
+  --fondo:#f3f5f9; --tarjeta:#ffffff; --texto:#1b1f24; --suave:#5d6673; --borde:#e3e7ee;
+  --acento:#2457c5; --acento-suave:#e9effc; --oscuro:#14213d; --cod:#eef1f6;
+  --datos:#6b4fbb; --datos-s:#f1edfb; --demanda:#1f7a5a; --demanda-s:#e6f4ee;
+  --buffer:#b26a00; --buffer-s:#fdf2e1; --pedido:#b4232c; --pedido-s:#fcebec;
+  --sombra: 0 1px 2px rgba(16,24,40,.05), 0 4px 14px rgba(16,24,40,.06);
+}
 * { box-sizing: border-box; }
-body { font-family: "Segoe UI", Arial, sans-serif; color: var(--texto); line-height: 1.5; margin: 0; background: #f5f6f8; }
-main { max-width: 1150px; margin: 0 auto; padding: 32px 40px; background: #fff; }
-h1 { font-size: 26px; border-bottom: 3px solid var(--acento); padding-bottom: 8px; }
-h2 { font-size: 20px; color: var(--acento); margin-top: 34px; border-bottom: 1px solid var(--borde); padding-bottom: 4px; }
+html { scroll-behavior: smooth; scroll-padding-top: 18px; }
+body { font-family: "Segoe UI", system-ui, Arial, sans-serif; color: var(--texto); line-height: 1.55;
+       margin: 0; background: var(--fondo); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+/* portada */
+.portada { background: linear-gradient(135deg, var(--oscuro) 0%, #1f3b7a 55%, var(--acento) 100%); color: #fff;
+           padding: 42px 24px 46px; }
+.portada-in { max-width: 1240px; margin: 0 auto; }
+.etiqueta { display: inline-block; font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+            background: rgba(255,255,255,.14); padding: 4px 10px; border-radius: 999px; }
+.portada h1 { font-size: 34px; line-height: 1.2; margin: 14px 0 12px; font-weight: 700; }
+.portada .nota { max-width: 860px; color: rgba(255,255,255,.85); font-size: 14px; }
+.portada .nota p { margin: 0; }
+.portada code { background: rgba(255,255,255,.16); color: #fff; }
+.portada strong { color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.chips span { background: #fff; color: var(--oscuro); font-size: 12.5px; font-weight: 600; padding: 5px 12px;
+              border-radius: 999px; }
+
+/* índice lateral + contenido */
+.contenedor { max-width: 1240px; margin: -22px auto 40px; padding: 0 24px; display: grid;
+              grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: start; }
+nav.lateral { position: sticky; top: 16px; background: var(--tarjeta); border-radius: 12px; box-shadow: var(--sombra);
+              padding: 14px 10px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.lateral-tit { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--suave);
+               padding: 0 10px 8px; font-weight: 700; }
+nav.lateral a { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 8px;
+                color: var(--texto); font-size: 13px; text-decoration: none; }
+nav.lateral a span { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--cod); color: var(--suave);
+                     font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+nav.lateral a:hover { background: var(--fondo); }
+nav.lateral a.activo { background: var(--acento-suave); color: var(--acento); font-weight: 600; }
+nav.lateral a.activo span { background: var(--acento); color: #fff; }
+main { min-width: 0; }
+section.seccion { background: var(--tarjeta); border-radius: 12px; box-shadow: var(--sombra); padding: 22px 28px 14px;
+                  margin-bottom: 20px; }
+section.indice { display: none; }
+h2 { font-size: 21px; margin: 0 0 14px; display: flex; align-items: center; gap: 12px; color: var(--oscuro); }
+h2 .num { flex: 0 0 32px; height: 32px; border-radius: 9px; background: var(--acento); color: #fff; font-size: 15px;
+          display: grid; place-items: center; }
 h3 { font-size: 16px; }
 p, li { font-size: 14px; }
-code { background: var(--fondo-cod); padding: 1px 4px; border-radius: 3px; font-family: Consolas, monospace; font-size: 12.5px; }
-pre { background: var(--fondo-cod); padding: 12px 14px; border-radius: 6px; overflow-x: auto; font-size: 12px; line-height: 1.35; }
-pre code { background: none; padding: 0; }
-table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 13px; }
-th, td { border: 1px solid var(--borde); padding: 5px 8px; vertical-align: top; text-align: left; }
-th { background: var(--cabecera); }
-tr:nth-child(even) td { background: #fafbfc; }
-blockquote { margin: 0 0 14px; padding: 8px 14px; border-left: 4px solid var(--acento); background: #f3f6fc; color: var(--suave); }
-blockquote p { margin: 4px 0; }
-hr { border: none; border-top: 1px solid var(--borde); margin: 24px 0; }
+li { margin: 3px 0; }
 a { color: var(--acento); text-decoration: none; }
-@media print { body { background: #fff; } main { padding: 0; max-width: none; } h2 { page-break-after: avoid; }
-               table, pre { page-break-inside: avoid; } }
+a:hover { text-decoration: underline; }
+strong { color: var(--oscuro); }
+
+/* código */
+code { background: var(--cod); padding: 1px 5px; border-radius: 4px; font-family: Consolas, "Cascadia Mono", monospace;
+       font-size: 12.5px; color: #243b6b; }
+pre { background: #0f1b33; color: #dbe5ff; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 12px;
+      line-height: 1.45; }
+pre code { background: none; padding: 0; color: inherit; }
+
+/* tablas */
+table { border-collapse: separate; border-spacing: 0; width: 100%; margin: 8px 0 18px; font-size: 13px;
+        border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; }
+th, td { padding: 7px 10px; vertical-align: top; text-align: left; border-bottom: 1px solid var(--borde); }
+th { background: var(--oscuro); color: #fff; font-weight: 600; font-size: 12.5px; }
+tr:last-child td { border-bottom: none; }
+tbody tr:nth-child(even) td { background: #f8fafc; }
+tbody tr:hover td { background: var(--acento-suave); }
+td:first-child { font-weight: 600; color: var(--oscuro); }
+
+/* citas */
+blockquote { margin: 0 0 14px; padding: 10px 16px; border-left: 4px solid var(--acento); background: var(--acento-suave);
+             border-radius: 0 8px 8px 0; color: var(--suave); }
+blockquote p { margin: 4px 0; }
+
+/* pasos de las fórmulas */
+.leyenda { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 16px; font-size: 12.5px; color: var(--suave); }
+.leyenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.paso { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 22px 0 8px; padding: 9px 14px;
+        border-radius: 10px; border-left: 5px solid; }
+.paso-num { flex: 0 0 28px; height: 28px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 13px;
+            display: grid; place-items: center; }
+.paso-tit { font-weight: 700; font-size: 15px; }
+.paso-nota { font-size: 12.5px; color: var(--suave); flex-basis: 100%; padding-left: 38px; }
+.etapa-datos   { --c: var(--datos);   --s: var(--datos-s); }
+.etapa-demanda { --c: var(--demanda); --s: var(--demanda-s); }
+.etapa-buffer  { --c: var(--buffer);  --s: var(--buffer-s); }
+.etapa-pedido  { --c: var(--pedido);  --s: var(--pedido-s); }
+.paso { background: var(--s); border-color: var(--c); }
+.paso .paso-num, .leyenda i { background: var(--c); }
+.leyenda .etapa-datos i { background: var(--datos); } .leyenda .etapa-demanda i { background: var(--demanda); }
+.leyenda .etapa-buffer i { background: var(--buffer); } .leyenda .etapa-pedido i { background: var(--pedido); }
+.paso .paso-tit { color: var(--c); }
+
+/* volver arriba */
+.arriba { position: fixed; right: 22px; bottom: 22px; width: 42px; height: 42px; border-radius: 50%; background: var(--acento);
+          color: #fff; display: grid; place-items: center; font-size: 20px; box-shadow: var(--sombra); opacity: 0;
+          pointer-events: none; transition: opacity .2s; text-decoration: none !important; }
+.arriba.visible { opacity: 1; pointer-events: auto; }
+
+@media (max-width: 900px) {
+  .contenedor { grid-template-columns: 1fr; }
+  nav.lateral { display: none; }
+  section.indice { display: block; }
+}
+@media print {
+  @page { margin: 14mm 12mm; }
+  body { background: #fff; }
+  .portada { padding: 22px 20px; border-radius: 10px; }
+  .contenedor { display: block; margin: 14px 0 0; padding: 0; max-width: none; }
+  nav.lateral, .arriba { display: none; }
+  section.indice { display: block; }
+  section.seccion { box-shadow: none; border: 1px solid var(--borde); padding: 16px 18px 8px; break-inside: auto; }
+  h2, .paso { break-after: avoid; }
+  table, pre, .paso { break-inside: avoid; }
+  tbody tr:hover td { background: inherit; }
+}
 </style>
 </head>
 <body>
+<header class="portada"><div class="portada-in"><div class="etiqueta">Grupo Vii · Autollanta</div><h1>Documentación técnica – DDMRP Consolidado v1 (Grupo Vii)</h1><div class="nota"><p>Actualizada al <strong>11/12/2026</strong>, a partir del código actual de <code>consolidado_v1\</code>.<br>La misma información está en <strong><code>DOCUMENTACION_DDMRP.html</code></strong> y <strong><code>DOCUMENTACION_DDMRP.pdf</code></strong> (se generan desde este archivo).<br>El proceso anterior (<code>master_llantas.py</code>, mensualizado, consolidado y <code>DDMRP.bat</code>) se quitó el 11/12/2026;<br>su documentación vieja quedó en <code>Documents\Scripts\DDMRP\documentacion\</code>.</p></div><div class="chips"><span>Actualizada al 11/12/2026</span><span>13 pasos de fórmulas</span><span>15 secciones</span></div></div></header>
+<div class="contenedor"><nav class="lateral"><div class="lateral-tit">Contenido</div><a href="#1-en-un-minuto"><span>1</span>En un minuto</a><a href="#2-las-dos-carpetas"><span>2</span>Las dos carpetas</a><a href="#3-instalar-y-ejecutar"><span>3</span>Instalar y ejecutar</a><a href="#4-archivos"><span>4</span>Archivos</a><a href="#5-flujo-de-los-datos"><span>5</span>Flujo de los datos</a><a href="#6-grupos-de-producto-pestañas"><span>6</span>Grupos de producto (pestañas)</a><a href="#7-lógica-de-empresas-quién-importa-y-quién-comercializa"><span>7</span>Lógica de empresas (quién importa y quién comercializa)</a><a href="#8-fórmulas-paso-a-paso"><span>8</span>Fórmulas paso a paso</a><a href="#9-la-ventana-escritorio-y-web"><span>9</span>La ventana (escritorio y web)</a><a href="#10-excel-exportar-y-validación"><span>10</span>Excel: exportar y validación</a><a href="#11-tiempos-dlt"><span>11</span>Tiempos DLT</a><a href="#12-tablas-resumen-actualizar-todo"><span>12</span>Tablas resumen ("Actualizar todo")</a><a href="#13-parámetros"><span>13</span>Parámetros</a><a href="#14-dónde-cambio"><span>14</span>¿Dónde cambio…?</a><a href="#15-pendientes-y-observaciones"><span>15</span>Pendientes y observaciones</a></nav>
 <main>
-<h1 id="documentación-técnica--ddmrp-consolidado-v1-grupo-vii">Documentación técnica – DDMRP Consolidado v1 (Grupo Vii)</h1>
-<blockquote><p>Actualizada al <strong>11/12/2026</strong>, a partir del código actual de <code>consolidado_v1\</code>.<br>La misma información está en <strong><code>DOCUMENTACION_DDMRP.html</code></strong> y <strong><code>DOCUMENTACION_DDMRP.pdf</code></strong> (se generan desde este archivo).<br>El proceso anterior (<code>master_llantas.py</code>, mensualizado, consolidado y <code>DDMRP.bat</code>) sigue documentado en<br><code>Documents\Scripts\DDMRP\documentacion\</code> (no se toca).</p></blockquote>
-<hr>
-<h2 id="índice">Índice</h2>
+<section class="seccion indice" id="índice"><h2>Índice</h2>
 <ol><li><a href="#1-en-un-minuto">En un minuto</a></li><li><a href="#2-las-dos-carpetas">Las dos carpetas</a></li><li><a href="#3-instalar-y-ejecutar">Instalar y ejecutar</a></li><li><a href="#4-archivos">Archivos</a></li><li><a href="#5-flujo-de-los-datos">Flujo de los datos</a></li><li><a href="#6-grupos-de-producto-pestañas">Grupos de producto (pestañas)</a></li><li><a href="#7-lógica-de-empresas-quién-importa-y-quién-comercializa">Lógica de empresas (quién importa y quién comercializa)</a></li><li><a href="#8-fórmulas-paso-a-paso">Fórmulas paso a paso</a></li><li><a href="#9-la-ventana-escritorio-y-web">La ventana (escritorio y web)</a></li><li><a href="#10-excel-exportar-y-validación">Excel: exportar y validación</a></li><li><a href="#11-tiempos-dlt">Tiempos DLT</a></li><li><a href="#12-tablas-resumen-actualizar-todo">Tablas resumen ("Actualizar todo")</a></li><li><a href="#13-parámetros">Parámetros</a></li><li><a href="#14-dónde-cambio">¿Dónde cambio…?</a></li><li><a href="#15-pendientes-y-observaciones">Pendientes y observaciones</a></li></ol>
-<hr>
-<h2 id="1-en-un-minuto">1. En un minuto</h2>
+
+</section>
+<section class="seccion" id="1-en-un-minuto"><h2><span class="num">1</span>En un minuto</h2>
 <p>Programa con ventana (escritorio y web) que hace <strong>todos los cálculos del DDMRP</strong> del Excel <em>Reporte de Pedidos Consolidado (final, revisado 12-11-2026)</em>, en <strong>una sola consulta SQL por grupo de producto</strong>, y los muestra en una pestaña por grupo: <strong>LLANTAS</strong>, <strong>LUBRICANTES</strong> y <strong>HERRAMIENTAS</strong>.</p>
 <ul><li>Los cálculos son de <strong>solo lectura</strong>: no crean ni cambian tablas propias en el DWH.</li><li>Solo dos botones escriben en el DWH: <strong>⟳ Actualizar todo</strong> (corre las 7 tablas resumen) y <strong>⏱ Tiempos DLT</strong> (solo al presionar <em>Guardar en el DWH</em>).</li><li>Las fórmulas están en <code>grupos\&lt;grupo&gt;\formulas.sql</code> (63 fórmulas en 13 pasos, iguales en los 3 grupos).</li></ul>
 <table><thead><tr><th>Dato</th><th>Valor (lectura del 11/12/2026)</th></tr></thead><tbody><tr><td>Ítems LLANTAS</td><td>5,786 (LLANTAS y LLANTAS MOTO)</td></tr><tr><td>Ítems LUBRICANTES</td><td>368</td></tr><tr><td>Ítems HERRAMIENTAS</td><td>2,476</td></tr><tr><td>Empresas</td><td>AUTOLLANTA · MAXXIMUNDO · STOX · IKONIX · AUTOMAX</td></tr><tr><td>Ventana de análisis</td><td>365 días, y 90 días para la demanda reciente</td></tr></tbody></table>
-<hr>
-<h2 id="2-las-dos-carpetas">2. Las dos carpetas</h2>
-<table><thead><tr><th>Carpeta</th><th>Para qué</th></tr></thead><tbody><tr><td><code>Documents\Scripts\DDMRP\DDMRP_consolidado</code></td><td><strong>Local (trabajo).</strong> Aquí se hacen todos los cambios.</td></tr><tr><td><code>Documents\GitHub\DDMRP_consolidado</code></td><td><strong>Repositorio</strong> (GitHub <code>autollantabi/DDMRP_consolidado</code>). Se copia desde la local cuando los cambios están listos; el commit se hace en GitHub Desktop.</td></tr><tr><td><code>Documents\Scripts\DDMRP</code> (raíz)</td><td>Proceso anterior (<code>master_llantas.py</code>, <code>DDMRP.bat</code>…). No se toca.</td></tr></tbody></table>
+
+</section>
+<section class="seccion" id="2-las-dos-carpetas"><h2><span class="num">2</span>Las dos carpetas</h2>
+<table><thead><tr><th>Carpeta</th><th>Para qué</th></tr></thead><tbody><tr><td><code>Documents\Scripts\DDMRP\DDMRP_consolidado</code></td><td><strong>Local (trabajo).</strong> Aquí se hacen todos los cambios.</td></tr><tr><td><code>Documents\GitHub\DDMRP_consolidado</code></td><td><strong>Repositorio</strong> (GitHub <code>autollantabi/DDMRP_consolidado</code>). Se copia desde la local cuando los cambios están listos; el commit se hace en GitHub Desktop.</td></tr><tr><td><code>Documents\Scripts\DDMRP</code> (raíz)</td><td><code>REPORTES DDMRP\</code> (los Excel exportados) y carpetas del proceso anterior sin uso. El proceso anterior (<code>master_llantas.py</code>, <code>llantas_mes.py</code>, <code>ddmrp_consolidado.py</code>, los <code>export_excel_*.py</code> y <code>DDMRP.bat</code>) y sus tablas <code>core.ddmrp_llantas</code>, <code>core.ddmrp_llantas_mes</code> y <code>core.ddmrp_llantas_consolidado</code> se quitaron el 11/12/2026 (siguen en el historial de git y en la copia de la base de ese día).</td></tr></tbody></table>
 <p><strong>No se suben a GitHub</strong> (están en <code>.gitignore</code>):</p>
 <ul><li><code>consolidado_v1\conection\config.py</code>: usuarios y contraseñas. En GitHub va solo <code>config_example.py</code>.</li><li><code>REPORTES DDMRP\</code>: los Excel que se van generando. Es <strong>solo local</strong>: el programa los guarda en <code>C:\Users\plituma\Documents\Scripts\DDMRP\REPORTES DDMRP\DD-MM-AAAA\</code>.</li><li><code>logs\</code>, <code>__pycache__\</code>, <code>.venv\</code> / <code>venv\</code>.</li></ul>
-<hr>
-<h2 id="3-instalar-y-ejecutar">3. Instalar y ejecutar</h2>
+
+</section>
+<section class="seccion" id="3-instalar-y-ejecutar"><h2><span class="num">3</span>Instalar y ejecutar</h2>
 <ol><li>Python 3.13 y las librerías de <code>requirements.txt</code>:</li></ol>
 <pre><code>python -m pip install -r requirements.txt</code></pre>
 <table><thead><tr><th>Librería</th><th>Para qué</th></tr></thead><tbody><tr><td>pandas · numpy</td><td>tablas y cálculos en memoria</td></tr><tr><td>psycopg2</td><td>conexión al DWH (PostgreSQL)</td></tr><tr><td>hdbcli</td><td>conexión a SAP HANA (tabla resumen <code>ddmrp_bodega</code>)</td></tr><tr><td>openpyxl</td><td>Exportar a Excel y Excel de validación</td></tr><tr><td>PySide6-Essentials</td><td>ventana de escritorio</td></tr></tbody></table>
@@ -56,11 +156,13 @@ a { color: var(--acento); text-decoration: none; }
 C:\Users\plituma\Documents\Scripts\.venv\Scripts\python.exe consolidado_v1\ddmrp_v1_web.py             (web: http://localhost:8050)
 C:\Users\plituma\Documents\Scripts\.venv\Scripts\python.exe consolidado_v1\ddmrp_v1_tablas_resumen.py  (solo las tablas resumen)</code></pre>
 <p>La versión web solo se abre en este computador (<code>HOST = 127.0.0.1</code>). Si se cambia una fórmula o una columna, cambia en las dos versiones (usan los mismos archivos).</p>
-<hr>
-<h2 id="4-archivos">4. Archivos</h2>
+
+</section>
+<section class="seccion" id="4-archivos"><h2><span class="num">4</span>Archivos</h2>
 <table><thead><tr><th>Archivo</th><th>Qué tiene</th></tr></thead><tbody><tr><td><code>ddmrp_consolidado_v1.py</code></td><td><strong>Se ejecuta este.</strong> Lista de grupos (<code>GRUPOS_PRODUCTO</code>), lectura de datos y programa.</td></tr><tr><td><code>grupos\&lt;grupo&gt;\grupo.py</code></td><td>Nombre, columnas del reporte en orden, nombres de encabezado, grupos de columnas, ocultas, colores de fila, indicadores, filtros de la ventana, fórmulas del Excel de validación (<code>FORMULAS_EXCEL_VALIDACION</code>) y la hoja LÓGICA EMPRESAS (<code>LOGICA_EMPRESAS</code>).</td></tr><tr><td><code>grupos\&lt;grupo&gt;\consulta_principal.sql</code></td><td>Datos de origen del grupo, <strong>sin cálculos</strong>. Consulta normal: se puede ejecutar tal cual en pgAdmin. <strong>Su WHERE dice qué ítems entran.</strong></td></tr><tr><td><code>grupos\&lt;grupo&gt;\formulas.sql</code></td><td><strong>Todas las fórmulas</strong> del grupo, una por columna, en pasos. <strong>Aquí se cambia un cálculo.</strong></td></tr><tr><td><code>ddmrp_v1_motor.py</code></td><td>Arma la consulta (<code>WITH paso_0 AS MATERIALIZED (…) …</code>) y cambia <code>PAR(x)</code> por REDONDEA.PAR. No se toca.</td></tr><tr><td><code>ddmrp_v1_ventana.py</code></td><td>Ventana de escritorio (Qt / PySide6).</td></tr><tr><td><code>ddmrp_v1_web.py</code></td><td>La misma ventana en el navegador.</td></tr><tr><td><code>ddmrp_v1_legible.py</code></td><td>Pestaña Cálculos: muestra cada fórmula del .sql como fórmula de Excel.</td></tr><tr><td><code>ddmrp_v1_excel.py</code></td><td><em>Exportar a Excel</em> y <em>Excel de validación</em> (formatos, colores, columnas que no se exportan).</td></tr><tr><td><code>ddmrp_v1_dlt.py</code></td><td>Botón <em>Tiempos DLT</em> (tabla <code>core.ddmrp_proveedores_dlt</code>).</td></tr><tr><td><code>ddmrp_v1_tablas_resumen.py</code></td><td>Botón <em>Actualizar todo</em>: corre las 7 tablas resumen en orden.</td></tr><tr><td><code>tablas_resumen\*.py</code></td><td>Scripts de las tablas resumen.</td></tr><tr><td><code>conection\config.py</code></td><td>Conexión (no se sube; ejemplo en <code>config_example.py</code>).</td></tr></tbody></table>
-<hr>
-<h2 id="5-flujo-de-los-datos">5. Flujo de los datos</h2>
+
+</section>
+<section class="seccion" id="5-flujo-de-los-datos"><h2><span class="num">5</span>Flujo de los datos</h2>
 <pre><code>Origen                          Tablas resumen (Actualizar todo)      Consulta del grupo                 Resultado
 SAP HANA (stock por bodega) ─┐  1 ddmrp_bodegas       stock          consulta_principal.sql (datos)     ventana / web
 hec_inventario               │  2 ddmrp_inventario    días con stock   + vw_ddmrp_ventas                Exportar a Excel
@@ -70,79 +172,99 @@ tiempos DLT (a mano)         │  5 ddmrp_proveedor_item proveedor 1/2  formulas
 ddmrp_medidastop ────────────┘  6 ddmrp_medidas_top   TOP
                                 7 ddmrp_abc           pareto</code></pre>
 <ul><li>La consulta se arma así: <code>consulta_principal.sql</code> es el paso 0 y cada <code>-- @PASO n</code> de <code>formulas.sql</code> es un paso más (<code>WITH</code>). Cada paso puede usar <strong>solo columnas de pasos anteriores</strong>; si un paso calcula una columna que ya existe, la reemplaza.</li><li>Se ejecuta en una conexión de <strong>solo lectura</strong> (<code>readonly</code>), con <code>SET jit = off</code> (si no, PostgreSQL tarda ~15 s en compilar la consulta).</li><li>Se calcula con <strong>todos los decimales</strong>; el selector <em>Decimales</em> solo cambia cómo se ve.</li></ul>
-<hr>
-<h2 id="6-grupos-de-producto-pestañas">6. Grupos de producto (pestañas)</h2>
+
+</section>
+<section class="seccion" id="6-grupos-de-producto-pestañas"><h2><span class="num">6</span>Grupos de producto (pestañas)</h2>
 <table><thead><tr><th>Pestaña</th><th>Filtro (WHERE de <code>consulta_principal.sql</code>)</th><th>Columnas en la ventana</th><th>Columnas en <em>Exportar a Excel</em></th></tr></thead><tbody><tr><td>LLANTAS</td><td><code>dit_activo = &#x27;SI&#x27;</code> · <code>dit_compra = &#x27;Y&#x27;</code> · <code>dit_grupo IN (&#x27;LLANTAS&#x27;, &#x27;LLANTAS MOTO&#x27;)</code></td><td>96 (RIN, SERIE, ANCHO, MARCA, DISEÑO al final)</td><td>58</td></tr><tr><td>LUBRICANTES</td><td>igual, con <code>dit_grupo IN (&#x27;LUBRICANTES&#x27;)</code></td><td>109 (16 datos propios en el grupo DATOS DEL LUBRICANTE)</td><td>71</td></tr><tr><td>HERRAMIENTAS</td><td>igual, con <code>dit_grupo IN (&#x27;HERRAMIENTAS&#x27;)</code></td><td>105 (13 datos propios en el grupo DATOS DE LA HERRAMIENTA)</td><td>67</td></tr></tbody></table>
 <ul><li>Cada condición del WHERE sale como tarjeta en <em>Filtros fijos</em> y como un paso del embudo en la pestaña Filtros.</li><li><strong>Las fórmulas de LUBRICANTES y HERRAMIENTAS son las mismas de LLANTAS</strong> (<code>formulas.sql</code> igual, solo cambia el título).</li><li>La columna GRUPO (<code>dit_grupo</code>) se muestra como <strong>LÍNEA NEGOCIO</strong> (<code>NOMBRES_ENCABEZADO</code>); por dentro sigue siendo GRUPO.</li><li>Filtros de la ventana: LLANTAS 8 (Empresa, Código ítem, Línea negocio, Propiedad, Marca, Diseño, Antigüedad, Clasificación); LUBRICANTES 10 (más Aplicación y Clasificación ítem); HERRAMIENTAS 11 (más Categoría, Subgrupo, Subgrupo1 y Tipo).</li><li>Indicadores (los 3 grupos): ítems con pedido a piso, PEDIDO AJUSTADO DDMRP, PEDIDO AJUSTADO DDMRP JP y PEDIDO SUGERIDO AJUSTADO A PISO.</li></ul>
-<hr>
-<h2 id="7-lógica-de-empresas-quién-importa-y-quién-comercializa">7. Lógica de empresas (quién importa y quién comercializa)</h2>
+
+</section>
+<section class="seccion" id="7-lógica-de-empresas-quién-importa-y-quién-comercializa"><h2><span class="num">7</span>Lógica de empresas (quién importa y quién comercializa)</h2>
 <p>Es la hoja <strong>LÓGICA EMPRESAS</strong> del Excel de validación (<code>LOGICA_EMPRESAS</code> en <code>grupo.py</code>). El cruce es por el <strong>mismo nombre del ítem</strong> (<code>UPPER(TRIM(DESCRIPCION))</code>), en el PASO 2 de <code>formulas.sql</code>.</p>
 <table><thead><tr><th>Ítems</th><th>Importa</th><th>Comercializa</th><th>Qué se toma de la otra empresa</th></tr></thead><tbody><tr><td>PROPIEDAD = ROADWING PESADO</td><td>AUTOLLANTA</td><td>STOX</td><td>AUTOLLANTA toma de STOX: DIAS INV 1 AÑO, DIAS INV 90D, COSTO PROM, ULT. COSTO y P. LISTA</td></tr><tr><td>MARCA = CST (LLANTAS MOTO)</td><td>STOX</td><td>MAXXIMUNDO</td><td>STOX toma de MAXXIMUNDO: DIAS INV 1 AÑO, DIAS INV 90D, COSTO PROM, ULT. COSTO y P. LISTA</td></tr><tr><td>MARCAS UYUSTOOLS, DONGCHENG y SATA</td><td>MAXXIMUNDO</td><td>IKONIX</td><td>IKONIX toma de MAXXIMUNDO: ULTIMO FOB</td></tr></tbody></table>
 <ul><li>Costos, precio y FOB: si en la otra empresa están en 0 o vacíos, queda el valor propio.</li><li>Las ventas, el ADU y el stock de estas homologaciones se pasan antes, en la vista de ventas, <code>ddmrp_ventas_picos.py</code> y <code>ddmrp_bodega.py</code>. Si cambia algún caso, cambiarlo en todos esos lugares.</li><li>AUTOMAX se planifica por separado con sus propias ventas y stock.</li></ul>
-<hr>
-<h2 id="8-fórmulas-paso-a-paso">8. Fórmulas paso a paso</h2>
+
+</section>
+<section class="seccion" id="8-fórmulas-paso-a-paso"><h2><span class="num">8</span>Fórmulas paso a paso</h2><div class="leyenda"><span class="etapa-datos"><i></i>Pasos 1–3 · Datos y homologación</span><span class="etapa-demanda"><i></i>Pasos 4–6 · Stock, demanda y ADU</span><span class="etapa-buffer"><i></i>Pasos 7–9 · Meses de stock y buffer</span><span class="etapa-pedido"><i></i>Pasos 10–13 · Pedidos</span></div>
 <p><code>grupos\&lt;grupo&gt;\formulas.sql</code> (igual en los 3 grupos). Las columnas que empiezan con <code>_</code> son auxiliares (no se muestran). <code>PAR(x)</code> = REDONDEA.PAR. Vacío (NULL) = lo que en Excel sale como "E".</p>
-<p><strong>PASO 1 · Auxiliares</strong></p>
+<div class="paso etapa-datos"><span class="paso-num">1</span><span class="paso-tit">Auxiliares</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td>_NOMBRE</td><td>UPPER(TRIM(DESCRIPCION)): para cruzar el mismo ítem entre empresas</td></tr><tr><td>_DLT PROVEEDOR</td><td>DLT MAX del proveedor si tiene BACKORDERS, si no DLT MIN; sin proveedor = 0</td></tr></tbody></table>
-<p><strong>PASO 2 · Homologación</strong> (ver <a href="#7-lógica-de-empresas-quién-importa-y-quién-comercializa">sección 7</a>)</p>
+<div class="paso etapa-datos"><span class="paso-num">2</span><span class="paso-tit">Homologación</span><span class="paso-nota">(ver <a href="#7-lógica-de-empresas-quién-importa-y-quién-comercializa">sección 7</a>)</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td>DIAS INV 1 AÑO · DIAS INV 90D</td><td>AUTOLLANTA ← STOX (ROADWING PESADO); STOX ← MAXXIMUNDO (CST, LLANTAS MOTO)</td></tr><tr><td>COSTO PROM · ULT. COSTO · P. LISTA</td><td>del comercializador (si allá es 0 o vacío, el propio)</td></tr><tr><td>ULTIMO FOB</td><td>IKONIX ← MAXXIMUNDO (UYUSTOOLS, DONGCHENG, SATA)</td></tr><tr><td>DLT</td><td>el del proveedor; si quedó en 0, el promedio del DLT de la misma MARCA</td></tr></tbody></table>
-<p><strong>PASO 3 · Días mínimos</strong></p>
+<div class="paso etapa-datos"><span class="paso-num">3</span><span class="paso-tit">Días mínimos</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td>DIAS INV 1 AÑO · DIAS INV 90D</td><td>si EN STOCK &gt; 4 y está en 0, pasa a 1</td></tr></tbody></table>
-<p><strong>PASO 4 · Stock, demanda, ADU y factores</strong></p>
+<div class="paso etapa-demanda"><span class="paso-num">4</span><span class="paso-tit">Stock, demanda, ADU y factores</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td>STOCK TOTAL</td><td>EN STOCK + TRANSITOS TOTAL + PEDIDOS + BACKORDERS</td></tr><tr><td>DEMANDA MES - AÑO</td><td>UN (#) - AÑO × 30 ÷ DIAS INV 1 AÑO</td></tr><tr><td>DEMANDA MES 90D</td><td>UN (#) - 90D × 30 ÷ DIAS INV 90D</td></tr><tr><td>ADU BASE</td><td>UN (#) - AÑO ÷ DIAS INV 1 AÑO</td></tr><tr><td>ADU 90 DÍAS</td><td>UN (#) - 90D ÷ DIAS INV 90D</td></tr><tr><td>% VARIACIÓN DEMANDA</td><td>(demanda diaria 90D ÷ demanda diaria del año − 1) × 100</td></tr><tr><td>ADU SIN PICOS</td><td>de <code>core.ddmrp_ventas_picos</code> (solo informativo)</td></tr><tr><td>VF</td><td>según el CV: ≤ 0.5 → parámetro 7 · ≤ 1 → parámetro 8 · más → parámetro 9 · sin ventas o CV 0 → 0.20</td></tr><tr><td>LTF</td><td>según el DLT: ≤ 60 → parámetro 6 · ≤ 100 → parámetro 5 · más → parámetro 4 · sin DLT → 0.20</td></tr><tr><td>MESES EN PISO X CATEGORIA</td><td>3 si CLASIF. PARETO es A o B, si no 2</td></tr><tr><td>P. LISTA VS ULT.COSTO</td><td>(P. LISTA − ULT. COSTO) × 100 ÷ P. LISTA</td></tr></tbody></table>
-<p><strong>PASO 5 · MAX ADU, NFP y zonas base</strong></p>
+<div class="paso etapa-demanda"><span class="paso-num">5</span><span class="paso-tit">MAX ADU, NFP y zonas base</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td>MAX ADU</td><td>MAX(ADU BASE ; ADU 90 DÍAS)</td></tr><tr><td>FLUJO NETO (NFP)</td><td>STOCK TOTAL</td></tr><tr><td># MES INV TOTAL SEGUN DEMANDA 90D</td><td>STOCK TOTAL ÷ DEMANDA MES 90D · 9999 si no vendió en el año ni en 90 días y tiene stock</td></tr><tr><td>MESES EN PISO + DLT X CATEGORIA CON MAX ADU</td><td>DLT ÷ 30 + MESES EN PISO X CATEGORIA</td></tr><tr><td>ZONA ROJA BASE</td><td>DLT × ADU BASE × LTF</td></tr><tr><td>ZONA AMARILLA</td><td>DLT × ADU BASE</td></tr><tr><td>ZONA VERDE</td><td>ADU 90 DÍAS × 30</td></tr></tbody></table>
-<p><strong>PASO 6 · Meses que cubre cada cantidad y VALIDADOR</strong></p>
+<div class="paso etapa-demanda"><span class="paso-num">6</span><span class="paso-tit">Meses que cubre cada cantidad y VALIDADOR</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td># MESES EN STOCK CON MAX ADU · EN TRANSITO · EN PEDIDOS · EN BACK ORDERS</td><td>cantidad ÷ MAX ADU ÷ 30</td></tr><tr><td>MESES STOCK EN SEGÚN ADU · # MESES EN STOCK TOTALSEGUN ADU</td><td>cantidad ÷ ADU BASE ÷ 30</td></tr><tr><td># MESES EN STOCK TOTAL CON MAX ADU</td><td>STOCK TOTAL ÷ MAX ADU ÷ 30</td></tr><tr><td>STOCK PROYECTADO DLT CON MAX ADU</td><td>STOCK TOTAL − DLT × MAX ADU</td></tr><tr><td>VALIDADOR</td><td>stock 0 y ADU 0 → REVISAR PARA INACTIVAR · stock 0 y ADU &gt; 0 → PEDIR MESES X CATEGORIA · stock &gt; 0 y ADU 0 → INFINITO REVISAR FALTA DE VENTAS · stock &gt; 0 y ADU &gt; 0 → PEDIR BAJO CALCULO</td></tr><tr><td>ZONA ROJA SEGURIDAD</td><td>ZONA ROJA BASE × VF</td></tr><tr><td>TAMAÑO 3 MESES SEGÚN MAX ADU</td><td>MAX ADU × 90</td></tr><tr><td>FLUJO NETO (NFP) AJUSTADO</td><td>MAX(NFP − DLT × MAX ADU ; 0)</td></tr><tr><td>FLUJO NETO (NFP) AJUSTADO JP</td><td>MAX(NFP − MAX ADU × DLT ÷ 3 ; 0)</td></tr></tbody></table>
-<p><strong>PASO 7 · Meses de stock y zonas</strong></p>
+<div class="paso etapa-buffer"><span class="paso-num">7</span><span class="paso-tit">Meses de stock y zonas</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td>_MES DE STOCK</td><td>según VALIDADOR: REVISAR PARA INACTIVAR → 0 · PEDIR MESES X CATEGORIA → MESES EN PISO X CATEGORIA · PEDIR BAJO CALCULO → STOCK PROYECTADO DLT CON MAX ADU ÷ MAX ADU ÷ 30 · INFINITO → vacío</td></tr><tr><td>ZONA ROJA (TOR)</td><td>ZONA ROJA BASE + ZONA ROJA SEGURIDAD</td></tr></tbody></table>
-<p><strong>PASO 8 · Meses de stock proyectado, zona amarilla y observaciones</strong></p>
+<div class="paso etapa-buffer"><span class="paso-num">8</span><span class="paso-tit">Meses de stock proyectado, zona amarilla y observaciones</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td># MES DE STOCK PROYECT MAX ADU DLT</td><td>_MES DE STOCK, o INFINITO si el VALIDADOR es INFINITO REVISAR FALTA DE VENTAS</td></tr><tr><td>LIMITE ZONA AMARILLA (TOY)</td><td>ZONA AMARILLA + ZONA ROJA (TOR)</td></tr><tr><td>OBSERVACIONES</td><td>INACTIVAR si el tamaño de pedido (lógica anterior) es 0 y no hay stock · LIQUIDAR si es 0 y queda stock proyectado · '-'</td></tr></tbody></table>
-<p><strong>PASO 9 · MESES X PEDIR TOTAL y tamaño del buffer</strong> (BD = # MES DE STOCK PROYECT MAX ADU DLT, BG = MESES EN PISO + DLT X CATEGORIA CON MAX ADU)</p>
+<div class="paso etapa-buffer"><span class="paso-num">9</span><span class="paso-tit">MESES X PEDIR TOTAL y tamaño del buffer</span><span class="paso-nota">(BD = # MES DE STOCK PROYECT MAX ADU DLT, BG = MESES EN PISO + DLT X CATEGORIA CON MAX ADU)</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td>MESES X PEDIR TOTAL</td><td>INFINITO → 0 · BD ≥ 0 y BD &lt; BG → BG − BD · BD ≥ 0 y BD &gt; BG → 0 · BD &lt; 0 → BG · BD = BG → vacío</td></tr><tr><td>TAMAÑO BUFFER (TOG)</td><td>ZONA VERDE + LIMITE ZONA AMARILLA (TOY)</td></tr></tbody></table>
-<p><strong>PASO 10 · MESES POR PEDIR AJUSTADO A PISO y pedidos DDMRP</strong></p>
+<div class="paso etapa-pedido"><span class="paso-num">10</span><span class="paso-tit">MESES POR PEDIR AJUSTADO A PISO y pedidos DDMRP</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td>MESES POR PEDIR TOTAL AJUSTADO A PISO</td><td>0 si # MES DE STOCK PROYECT MAX ADU DLT &gt; MESES EN PISO X CATEGORIA, si no MESES X PEDIR TOTAL (Excel: <code>=SI(BD&gt;BF;0;BH)</code>)</td></tr><tr><td>PEDIDO ESTANDAR DDMRP</td><td>TOG = 0 y NFP = 0 → 0 · NFP &gt; TOG → 0 · NFP &lt; TOG → PAR(TOG − NFP) · si no vacío</td></tr><tr><td>PEDIDO AJUSTADO DDMRP</td><td>igual, con FLUJO NETO (NFP) AJUSTADO</td></tr><tr><td>PEDIDO AJUSTADO DDMRP JP</td><td>igual, con FLUJO NETO (NFP) AJUSTADO JP</td></tr></tbody></table>
-<p><strong>PASO 11 · MESES X PEDIR y pedidos ajustados a 3 meses</strong></p>
+<div class="paso etapa-pedido"><span class="paso-num">11</span><span class="paso-tit">MESES X PEDIR y pedidos ajustados a 3 meses</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td>MESES X PEDIR</td><td>MESES POR PEDIR TOTAL AJUSTADO A PISO si es menor a MESES EN PISO X CATEGORIA, si no MESES EN PISO X CATEGORIA (antes se llamaba MESES X PEDIR PARA PISO)</td></tr><tr><td>PEDIDO ESTANDAR DDMRP AJUS TAMAÑO MAX 3 MESES</td><td>el pedido, a lo más TAMAÑO 3 MESES SEGÚN MAX ADU (si el pedido es vacío, el de 3 meses)</td></tr><tr><td>PEDIDO AJUSTADO DDMRP AJUS TAMAÑO MAX 3 MESES</td><td>igual, con PEDIDO AJUSTADO DDMRP</td></tr></tbody></table>
-<p><strong>PASO 12 · Pedido a piso</strong></p>
+<div class="paso etapa-pedido"><span class="paso-num">12</span><span class="paso-tit">Pedido a piso</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td>PEDIDO SUGERIDO AJUSTADO A PISO</td><td>PAR(MESES X PEDIR × MAX ADU × 30)</td></tr></tbody></table>
-<p><strong>PASO 13 · Meses del pedido</strong></p>
+<div class="paso etapa-pedido"><span class="paso-num">13</span><span class="paso-tit">Meses del pedido</span></div>
 <table><thead><tr><th>Columna</th><th>Cálculo</th></tr></thead><tbody><tr><td># DE MESES DEL PEDIDO SEGÚN MAX ADU</td><td>PEDIDO SUGERIDO AJUSTADO A PISO ÷ MAX ADU ÷ 30 (0 si no hay ADU)</td></tr></tbody></table>
 <p><strong>Vacíos que se muestran como en Excel</strong> (<code>VACIO_COMO</code> en <code>grupo.py</code>): MESES X PEDIR y los 3 pedidos DDMRP → "E"; PEDIDO SUGERIDO AJUSTADO A PISO → "#¡VALOR!". MESES X PEDIR TOTAL y MESES POR PEDIR TOTAL AJUSTADO A PISO quedan <strong>vacíos</strong> cuando # MES DE STOCK es igual a MESES EN PISO + DLT (en Excel salen "e"; se decidió dejarlos vacíos).</p>
-<hr>
-<h2 id="9-la-ventana-escritorio-y-web">9. La ventana (escritorio y web)</h2>
+
+</section>
+<section class="seccion" id="9-la-ventana-escritorio-y-web"><h2><span class="num">9</span>La ventana (escritorio y web)</h2>
 <ul><li><strong>Una pestaña por grupo</strong> (LLANTAS, LUBRICANTES, HERRAMIENTAS); cada grupo se lee al abrir su pestaña.</li><li>Arriba a la derecha, <strong>⏱ Tiempos DLT</strong> (<a href="#11-tiempos-dlt">sección 11</a>).</li><li>Barra de cada grupo: <em>DATOS AL</em>, <strong>⟳ Actualizar todo</strong> (7 tablas resumen, 1 a 2 minutos, y recalcula), <strong>Solo recalcular</strong> (relee datos y fórmulas; si una fórmula tiene error, lo dice con el número de línea y deja los datos de antes) y filtros fijos.</li><li><em>Datos del ítem</em>: indicadores, buscador, filtros de selección múltiple (activos en amarillo), columnas ancladas hasta <code>ANT.</code>, grupos <code>[+]</code> / <code>[-]</code>, colores de fila, ordenar con clic en el encabezado, botones <em>Exportar a Excel</em> y <em>Excel de validación</em>.</li><li><em>Filtros</em>: embudo de los filtros fijos, filtros puestos (✕ para quitar) y la consulta SQL completa para pgAdmin.</li><li><em>Cálculos</em>: cada columna con explicación, fórmula estilo Excel, ejemplo con los valores de un ítem, qué usa y dónde se usa.</li></ul>
 <p>Colores de fila (el último gana): <strong>naranja</strong> DIAS INV 90D &lt; 68 · <strong>rojo</strong> además DIAS INV 1 AÑO &lt; 275 · <strong>verde</strong> DIF. MAX AÑO vs TOT. AÑO = SI (una factura pesa más del 40 % de las ventas del año).</p>
-<hr>
-<h2 id="10-excel-exportar-y-validación">10. Excel: exportar y validación</h2>
+
+</section>
+<section class="seccion" id="10-excel-exportar-y-validación"><h2><span class="num">10</span>Excel: exportar y validación</h2>
 <p><strong>Exportar a Excel</strong> (<code>Reporte de Pedidos Consolidado v1 (&lt;grupo&gt;)(&lt;línea&gt;) (&lt;empresas&gt;) (&lt;fecha&gt;).xlsx</code>, en <code>Scripts\DDMRP\REPORTES DDMRP\DD-MM-AAAA\</code>; en la web se descarga en la carpeta de descargas):</p>
 <ul><li>Solo lo filtrado, en el orden de la ventana; los filtros quedan anotados en la hoja EXPLICACIÓN COLORES.</li><li>Formato del Excel final: SUBTOTAL en la fila 1, encabezados en la fila 2, colores, formatos, grupos, anclado hasta <code>ANT.</code>.</li><li>Valores como números con todos los decimales (no fórmulas).</li><li><strong>No lleva las 38 columnas de <code>COLUMNAS_FUERA_EXPORTAR</code></strong> (<code>ddmrp_v1_excel.py</code>): COD. PROV1, COD. PROV2, PROV2, GRUPO, ADU BASE, ADU 90 DÍAS, MAX ADU, ADU SIN PICOS, MESES STOCK EN SEGÚN ADU, las columnas "# MESES EN TRANSITO / EN PEDIDOS / EN BACK ORDERS / EN STOCK TOTALSEGUN ADU", "# MES INV TOTAL SEGUN DEMANDA 90D", "# MES DE STOCK PROYECT MAX ADU DLT", VALIDADOR, MESES EN PISO X CATEGORIA, MESES EN PISO + DLT X CATEGORIA CON MAX ADU, MESES X PEDIR TOTAL, MESES POR PEDIR TOTAL AJUSTADO A PISO, LTF, VF, las 6 zonas, TOG, NFP, TAMAÑO 3 MESES, los NFP ajustados y los pedidos DDMRP (estándar, ajustado, JP y los de 3 meses). <strong>Sí lleva</strong> CODIGO_ITEM y MESES X PEDIR. Solo se quitan del archivo: los cálculos no cambian.</li></ul>
 <p><strong>Excel de validación</strong> (<code>Validacion formulas Excel vs programa - DDMRP Consolidado v1 (…).xlsx</code>):</p>
 <ul><li>Lleva <strong>todas</strong> las columnas. <strong>42 columnas van como fórmulas de Excel</strong> (<code>FORMULAS_EXCEL_VALIDACION</code> en <code>grupo.py</code>, en el orden del reporte): las 24 del Excel original más las demás fórmulas de <code>formulas.sql</code> traducidas a Excel. Excel las calcula al abrir.</li><li>Quedan como valores (vienen de datos o de cruces entre empresas): DIAS INV 1 AÑO, DIAS INV 90D, COSTO PROM, ULT. COSTO, P. LISTA, ULTIMO FOB, DLT, ADU SIN PICOS, VF, LTF y OBSERVACIONES.</li><li>Hojas: <strong>Sheet1</strong>, <strong>EXPLICACIÓN COLORES</strong> y <strong>LÓGICA EMPRESAS</strong>. (Las hojas VALIDACIÓN y VALORES PROGRAMA se quitaron el 11/12/2026.)</li><li>Diferencias conocidas con el programa: PEDIDO SUGERIDO AJUSTADO A PISO y # DE MESES DEL PEDIDO en pocos ítems, por el redondeo interno de <code>REDONDEA.PAR</code> en Excel; y MESES X PEDIR TOTAL / MESES POR PEDIR TOTAL AJUSTADO A PISO cuando BD = BG (Excel "e", programa vacío).</li></ul>
-<hr>
-<h2 id="11-tiempos-dlt">11. Tiempos DLT</h2>
+
+</section>
+<section class="seccion" id="11-tiempos-dlt"><h2><span class="num">11</span>Tiempos DLT</h2>
 <p>Botón <strong>⏱ Tiempos DLT</strong> (<code>ddmrp_v1_dlt.py</code>): la tabla <code>core.ddmrp_proveedores_dlt</code> (se llena a mano).</p>
 <ul><li>Agregar filas, quitar filas y cambiar los tiempos (confirmación de pedido, producción, backorder, coordinación del booking, tránsito y aduana). Muestra el nombre del proveedor y el DLT MAX / MIN en vivo.</li><li>Marca filas nuevas, celdas cambiadas, producción / tránsito / aduana en 0 y empresa + proveedor repetidos (no deja guardar repetidos ni filas sin empresa o código).</li><li><strong>Guardar en el DWH</strong>: pide confirmación con la lista de cambios y guarda todo en <strong>una sola transacción</strong> (si algo falla, no se guarda nada). Después recalcula DLT MAX / MIN de toda la tabla con la fórmula de <code>tablas_resumen\ddmrp_proveedores_dlt.py</code> y recalcula las pestañas.<ul><li>DLT MAX = confirmación + producción + backorder + booking + tránsito + aduana (vacío = 0).</li><li>DLT MIN = DLT MAX sin el backorder.</li></ul></li><li><strong>Prueba del 11/12/2026</strong> (sin guardar: transacción deshecha al final): con la ventana real se cambió un tiempo, se agregó una fila y se quitó otra; el borrado, el cambio, el alta y el recálculo de DLT (29 proveedores) funcionaron. La tabla quedó igual que antes. Hay permisos de INSERT, UPDATE y DELETE y la tabla no tiene triggers.</li><li><code>ddmrp_id</code> se llena solo con la secuencia <code>core.ddmrp_parametros_ddmrp_id_seq</code> (la misma de <code>core.ddmrp_parametros</code>).</li></ul>
-<hr>
-<h2 id="12-tablas-resumen-actualizar-todo">12. Tablas resumen ("Actualizar todo")</h2>
+
+</section>
+<section class="seccion" id="12-tablas-resumen-actualizar-todo"><h2><span class="num">12</span>Tablas resumen ("Actualizar todo")</h2>
 <p><code>ddmrp_v1_tablas_resumen.py</code> corre estas tablas en orden; si una falla, sigue con las demás y al final avisa. Cada una es una sola transacción (<code>CREATE TABLE IF NOT EXISTS</code> → <code>ALTER … ADD COLUMN IF NOT EXISTS</code> → <code>TRUNCATE</code> → <code>INSERT</code>), salvo <code>ddmrp_proveedores_dlt</code>, que solo recalcula el DLT.</p>
 <table><thead><tr><th>Script → tabla</th><th>Origen</th><th>Qué calcula</th></tr></thead><tbody><tr><td><code>ddmrp_bodega.py</code> → <code>core.ddmrp_bodegas</code></td><td>SAP HANA</td><td>Stock actual en las bodegas de venta (+ homologación del stock)</td></tr><tr><td><code>ddmrp_inventario.py</code> → <code>core.ddmrp_inventario</code></td><td><code>hec_inventario</code></td><td>Días del año y de 90 días con 4 o más unidades en alguna bodega de venta (<code>inv_stock &gt; 3</code>)</td></tr><tr><td><code>ddmrp_ventas_picos.py</code> → <code>core.ddmrp_ventas_picos</code></td><td><code>hec_ventas</code></td><td>Venta por día, picos (Z modificado &gt; 4), ADU con y sin picos, CV (2 decimales)</td></tr><tr><td><code>ddmrp_proveedores_dlt.py</code> → <code>core.ddmrp_proveedores_dlt</code></td><td>tabla cargada a mano</td><td>DLT MAX y DLT MIN</td></tr><tr><td><code>ddmrp_proveedor_item.py</code> → <code>core.ddmrp_proveedor_item</code></td><td><code>dim_item</code>, importaciones</td><td>Proveedor 1 y 2 con nombre (IKONIX por marca)</td></tr><tr><td><code>ddmrp_medidas_top.py</code> → <code>core.ddmrp_medidas_top</code></td><td><code>core.ddmrp_medidastop</code></td><td>TOP = 'SI' si la descripción tiene una medida TOP</td></tr><tr><td><code>ddmrp_abc.py</code> → <code>core.ddmrp_abc</code></td><td><code>hec_ventas</code></td><td>Score 20 % unidades + 30 % venta + 50 % utilidad: A hasta 80 %, B hasta 95 %, C el resto; nuevo → C; venta ≤ 0 → D</td></tr></tbody></table>
 <p>Vistas que lee la consulta principal (se calculan al momento): <code>core.vw_ddmrp_ventas</code> (ventas 365 / 90 días, mes actual, pico, última venta), <code>core.vw_ddmrp_trans_ped</code> (tránsitos, pedidos y backorders por tramos) y <code>core.vw_ddmrp_item_proveedor</code> (proveedor del ítem para el DLT).</p>
-<hr>
-<h2 id="13-parámetros">13. Parámetros</h2>
+
+</section>
+<section class="seccion" id="13-parámetros"><h2><span class="num">13</span>Parámetros</h2>
 <p>En <code>core.ddmrp_parametros</code> (se cambian ahí, sin tocar código).</p>
 <table><thead><tr><th>id</th><th>Parámetro</th><th>Valor</th><th>Para qué</th></tr></thead><tbody><tr><td>1</td><td>Ventas 1 año</td><td>365</td><td>ventana anual</td></tr><tr><td>2</td><td>Venta 90 días</td><td>90</td><td>ventana corta</td></tr><tr><td>3</td><td>Ciclo de pedido</td><td>30</td><td>zona verde de OBSERVACIONES (lógica anterior)</td></tr><tr><td>4 · 5 · 6</td><td>LTF</td><td>0.2 · 0.4 · 0.6</td><td>DLT &gt; 100 · ≤ 100 · ≤ 60</td></tr><tr><td>7 · 8 · 9</td><td>VF</td><td>0.2 · 0.4 · 0.6</td><td>CV ≤ 0.5 · ≤ 1 · &gt; 1</td></tr><tr><td>13</td><td>Umbral de pico</td><td>4</td><td>|Z| &gt; 4 = pico</td></tr><tr><td>14</td><td>Constante Z</td><td>0.6745</td><td>Z modificado</td></tr></tbody></table>
 <p>Valores escritos en las fórmulas: 3 / 2 meses en piso (PARETO A-B / resto), 30 días por mes, 90 días (TAMAÑO 3 MESES), <code>EN STOCK &gt; 4</code> (días mínimos), 9999 (sin ventas con stock), 60 / 100 días (tramos del LTF).</p>
-<hr>
-<h2 id="14-dónde-cambio">14. ¿Dónde cambio…?</h2>
+
+</section>
+<section class="seccion" id="14-dónde-cambio"><h2><span class="num">14</span>¿Dónde cambio…?</h2>
 <table><thead><tr><th>Quiero…</th><th>Dónde</th></tr></thead><tbody><tr><td>Cambiar una fórmula</td><td><code>grupos\&lt;grupo&gt;\formulas.sql</code> (en los 3 grupos si debe ser igual) y botón <em>Solo recalcular</em></td></tr><tr><td>Agregar una columna calculada</td><td>su fórmula en <code>formulas.sql</code> (en un paso posterior a las columnas que usa) y su nombre en <code>COLUMNAS_REPORTE</code> de <code>grupo.py</code></td></tr><tr><td>Cambiar el nombre de una columna</td><td><code>formulas.sql</code> (<code>AS &quot;…&quot;</code> y donde se usa), <code>grupo.py</code> (<code>COLUMNAS_REPORTE</code>, <code>VACIO_COMO</code>, <code>FORMULAS_EXCEL_VALIDACION</code>) y <code>ddmrp_v1_excel.py</code> (colores, formatos, <code>COLUMNAS_FUERA_EXPORTAR</code>)</td></tr><tr><td>Cambiar qué ítems entran</td><td>WHERE de <code>grupos\&lt;grupo&gt;\consulta_principal.sql</code></td></tr><tr><td>Agregar un dato de origen</td><td>SELECT de <code>consulta_principal.sql</code> (cada nombre <code>AS &quot;…&quot;</code> una sola vez)</td></tr><tr><td>Cambiar columnas visibles, grupos, colores o filtros</td><td><code>grupos\&lt;grupo&gt;\grupo.py</code></td></tr><tr><td>Que una columna no salga en <em>Exportar a Excel</em></td><td><code>COLUMNAS_FUERA_EXPORTAR</code> en <code>ddmrp_v1_excel.py</code></td></tr><tr><td>Cambiar la fórmula de Excel de una columna (Excel de validación)</td><td><code>FORMULAS_EXCEL_VALIDACION</code> en <code>grupo.py</code> (columnas entre corchetes: <code>[MAX ADU]</code>)</td></tr><tr><td>Cambiar la hoja LÓGICA EMPRESAS</td><td><code>LOGICA_EMPRESAS</code> en <code>grupo.py</code></td></tr><tr><td>Agregar un grupo de producto</td><td>copiar una carpeta de <code>grupos\</code>, ajustar sus 3 archivos y agregarla en <code>GRUPOS_PRODUCTO</code> de <code>ddmrp_consolidado_v1.py</code></td></tr><tr><td>Agregar, quitar o cambiar un proveedor con DLT</td><td>botón <em>⏱ Tiempos DLT</em></td></tr><tr><td>Cambiar días, factores o umbrales</td><td><code>core.ddmrp_parametros</code></td></tr></tbody></table>
 <p><strong>Errores comunes:</strong> <em>column "…" does not exist</em> (la fórmula usa una columna de un paso posterior o del mismo paso: moverla a un paso después); <em>column reference … is ambiguous</em> (un nombre <code>AS &quot;…&quot;</code> repetido en <code>consulta_principal.sql</code>); <em>function … does not exist</em> (una función de Excel o un error de tipeo).</p>
-<hr>
-<h2 id="15-pendientes-y-observaciones">15. Pendientes y observaciones</h2>
+
+</section>
+<section class="seccion" id="15-pendientes-y-observaciones"><h2><span class="num">15</span>Pendientes y observaciones</h2>
 <p><strong>Pendientes:</strong></p>
-<ol><li><strong>Umbral de días con inventario para LLANTAS MOTO y camión</strong>: propuesto, no aprobado (6 dudas abiertas).</li><li><strong>Tablas viejas del DWH</strong> <code>core.ddmrp_llantas_consolidado</code> y <code>core.ddmrp_llantas_mes</code>: el consolidado v1 no las usa (solo los scripts del proceso anterior en <code>Scripts\DDMRP</code>). Decidir si se borran (<code>DROP</code>).</li></ol>
+<ol><li><strong>Umbral de días con inventario para LLANTAS MOTO y camión</strong>: propuesto, no aprobado (6 dudas abiertas).</li></ol>
 <p><strong>Observaciones</strong> (para tener en cuenta, sin cambio pedido):</p>
-<ul><li>El FLUJO NETO (NFP) es el STOCK TOTAL; los NFP AJUSTADO restan DLT × MAX ADU (completo o un tercio).</li><li>Las zonas roja y amarilla usan ADU BASE y la verde ADU 90 DÍAS (como en el Excel).</li><li>Los tiempos DLT dependen de que el proveedor esté cargado: sin tiempos, el DLT queda en el promedio de la marca o en 0.</li></ul>
-</main>
+<ul><li>El FLUJO NETO (NFP) es el STOCK TOTAL; los NFP AJUSTADO restan DLT × MAX ADU (completo o un tercio).</li><li>Las zonas roja y amarilla usan ADU BASE y la verde ADU 90 DÍAS (como en el Excel).</li><li>Los tiempos DLT dependen de que el proveedor esté cargado: sin tiempos, el DLT queda en el promedio de la marca o en 0.</li></ul></section>
+</main></div>
+<a class="arriba" href="#" title="Volver arriba">↑</a>
+<script>
+const enlaces = [...document.querySelectorAll('nav.lateral a')];
+const obs = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) enlaces.forEach(a => a.classList.toggle('activo', a.hash === '#' + e.target.id));
+}), {rootMargin: '-10% 0px -80% 0px'});
+document.querySelectorAll('section.seccion').forEach(s => obs.observe(s));
+const arriba = document.querySelector('.arriba');
+addEventListener('scroll', () => arriba.classList.toggle('visible', scrollY > 600));
+</script>
 </body>
 </html>

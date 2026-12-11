@@ -2,8 +2,8 @@
 
 > Actualizada al **11/12/2026**, a partir del código actual de `consolidado_v1\`.
 > La misma información está en **`DOCUMENTACION_DDMRP.html`** y **`DOCUMENTACION_DDMRP.pdf`** (se generan desde este archivo).
-> El proceso anterior (`master_llantas.py`, mensualizado, consolidado y `DDMRP.bat`) sigue documentado en
-> `Documents\Scripts\DDMRP\documentacion\` (no se toca).
+> El proceso anterior (`master_llantas.py`, mensualizado, consolidado y `DDMRP.bat`) se quitó el 11/12/2026;
+> su documentación vieja quedó en `Documents\Scripts\DDMRP\documentacion\`.
 
 ---
 
@@ -54,7 +54,7 @@ pestaña por grupo: **LLANTAS**, **LUBRICANTES** y **HERRAMIENTAS**.
 |---|---|
 | `Documents\Scripts\DDMRP\DDMRP_consolidado` | **Local (trabajo).** Aquí se hacen todos los cambios. |
 | `Documents\GitHub\DDMRP_consolidado` | **Repositorio** (GitHub `autollantabi/DDMRP_consolidado`). Se copia desde la local cuando los cambios están listos; el commit se hace en GitHub Desktop. |
-| `Documents\Scripts\DDMRP` (raíz) | Proceso anterior (`master_llantas.py`, `DDMRP.bat`…). No se toca. |
+| `Documents\Scripts\DDMRP` (raíz) | `REPORTES DDMRP\` (los Excel exportados) y carpetas del proceso anterior sin uso. El proceso anterior (`master_llantas.py`, `llantas_mes.py`, `ddmrp_consolidado.py`, los `export_excel_*.py` y `DDMRP.bat`) y sus tablas `core.ddmrp_llantas`, `core.ddmrp_llantas_mes` y `core.ddmrp_llantas_consolidado` se quitaron el 11/12/2026 (siguen en el historial de git y en la copia de la base de ese día). |
 
 **No se suben a GitHub** (están en `.gitignore`):
 
@@ -441,8 +441,6 @@ paso: moverla a un paso después); *column reference … is ambiguous* (un nombr
 **Pendientes:**
 
 1. **Umbral de días con inventario para LLANTAS MOTO y camión**: propuesto, no aprobado (6 dudas abiertas).
-2. **Tablas viejas del DWH** `core.ddmrp_llantas_consolidado` y `core.ddmrp_llantas_mes`: el consolidado v1 no las
-   usa (solo los scripts del proceso anterior en `Scripts\DDMRP`). Decidir si se borran (`DROP`).
 
 **Observaciones** (para tener en cuenta, sin cambio pedido):
 
