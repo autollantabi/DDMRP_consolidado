@@ -6,6 +6,12 @@ ENV PYTHONUNBUFFERED=1 \
     DDMRP_PORT=9003 \
     DDMRP_NO_BROWSER=1
 
+# Versión que muestra /api/version (el pipeline las pasa con --build-arg)
+ARG GIT_SHA=desconocido
+ARG BUILD_DATE=desconocido
+ENV DDMRP_COMMIT=$GIT_SHA \
+    DDMRP_BUILD_DATE=$BUILD_DATE
+
 WORKDIR /app
 
 COPY requirements-web.txt .

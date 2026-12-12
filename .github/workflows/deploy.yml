@@ -27,7 +27,10 @@ jobs:
 
       - name: Build de la imagen
         run: |
-          docker build -t "$IMAGE:latest" -t "$IMAGE:${GITHUB_SHA::7}" .
+          docker build \
+            --build-arg GIT_SHA="${GITHUB_SHA::7}" \
+            --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            -t "$IMAGE:latest" -t "$IMAGE:${GITHUB_SHA::7}" .
 
       # Opcional: deja una copia en Docker Hub. Se omite si no hay credenciales configuradas.
       - name: Push a Docker Hub
