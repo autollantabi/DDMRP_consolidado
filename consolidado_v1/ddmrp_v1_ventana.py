@@ -45,10 +45,10 @@ from PySide6.QtWidgets import (
 )
 
 import ddmrp_v1_excel
+from ddmrp_v1_comun import AYUDA_SQL, NOMBRE_EXCEL, NOMBRE_VALIDACION, TITULO_VENTANA
 import ddmrp_v1_legible
 
 # ----------------------------------------------------------------------------- diseño
-TITULO_VENTANA = "DDMRP Consolidado v1"
 TITULO         = "DDMRP CONSOLIDADO · {grupo}"
 AZUL_OSCURO    = "#1F3864"     # barra de título
 AZUL           = "#2F5597"     # acentos (borde de indicadores, pestaña activa, selección)
@@ -73,8 +73,6 @@ TEXTO_ACTUALIZAR  = "⟳  Actualizar todo"
 TEXTO_RECALCULAR  = "Solo recalcular"
 ALTO_BARRA_GRUPOS = 22         # franja de arriba de los encabezados con los botones + / - de los grupos
 CARPETA_REPORTES  = Path(r"C:\Users\plituma\Documents\Scripts\DDMRP\REPORTES DDMRP")   # Exportar a Excel
-NOMBRE_EXCEL      = "Reporte de Pedidos Consolidado v1 ({grupo}) ({empresas}) ({fecha}).xlsx"
-NOMBRE_VALIDACION = "Validacion formulas Excel vs programa - DDMRP Consolidado v1 ({grupo}) ({fecha}).xlsx"
 
 OPCIONES_DECIMALES = ["2", "4", "Todos"]   # selector "Decimales" de la ventana
 
@@ -279,32 +277,6 @@ def tabla_simple(columnas, anchos):
 
 
 
-# Ayuda de la pestaña Cálculos: si la fórmula tiene <patrón>, se explica qué significa (como en Excel).
-AYUDA_SQL = [
-    (r"\bCASE\b", "<b>CASE WHEN</b> condición <b>THEN</b> a <b>ELSE</b> b <b>END</b> = <b>SI</b>(condición; a; b) de Excel. "
-                  "Con varios WHEN se revisan en orden y se usa el primero que se cumple."),
-    (r"\bCOALESCE\s*\(", "<b>COALESCE</b>(x, 0) = si x está vacío usa 0 (como una celda vacía que cuenta como 0, "
-                         "o SI.ERROR(x; 0))."),
-    (r"\bNULLIF\s*\(", "<b>NULLIF</b>(b, 0) = si b es 0 lo deja vacío. Se usa al dividir: a / NULLIF(b, 0) no da error "
-                       "cuando b es 0 (da vacío, y con COALESCE queda 0)."),
-    (r"\bGREATEST\s*\(", "<b>GREATEST</b>(a, b) = <b>MAX</b>(a; b) de Excel: el mayor de los valores."),
-    (r"\bLEAST\s*\(", "<b>LEAST</b>(a, b) = <b>MIN</b>(a; b) de Excel: el menor de los valores."),
-    (r"\bPAR\s*\(", "<b>PAR</b>(x) = <b>REDONDEA.PAR</b>(x) de Excel: sube al número par siguiente (7.3 → 8, 8 → 8)."),
-    (r"\bROUND\s*\(", "<b>ROUND</b>(x, n) = <b>REDONDEAR</b>(x; n) de Excel."),
-    (r"\bCEIL\s*\(", "<b>CEIL</b>(x) = <b>REDONDEAR.MAS</b> al entero: 7.1 → 8."),
-    (r"\bAVG\s*\(", "<b>AVG</b>(x) = <b>PROMEDIO</b> de Excel."),
-    (r"\bFILTER\s*\(", "<b>MAX</b>(x) <b>FILTER (WHERE</b> condición<b>)</b> = el máximo de x, pero solo de las filas que "
-                       "cumplen la condición (como MAX.SI.CONJUNTO)."),
-    (r"\bOVER\s*\(", "<b>OVER (PARTITION BY</b> columna<b>)</b> = se calcula juntando las filas que tienen el mismo valor en "
-                     "esa columna (por ejemplo el mismo ítem en las otras empresas), no solo la fila del ítem."),
-    (r"ddmrp_parametros", "<b>(SELECT ddmrp_valor_num FROM core.ddmrp_parametros WHERE ddmrp_id = N)</b> = el parámetro "
-                          "número N de la tabla de parámetros del DDMRP (se cambia en esa tabla, no aquí)."),
-    (r"\bAND\b|\bOR\b", "<b>AND</b> / <b>OR</b> = <b>Y</b>(…) / <b>O</b>(…) de Excel."),
-    (r"\bIS\s+(NOT\s+)?NULL\b", "<b>IS NULL</b> = está vacío;  <b>IS NOT NULL</b> = tiene valor."),
-    (r"<>", "<b>&lt;&gt;</b> = distinto de."),
-    (r"\bUPPER\s*\(|\bTRIM\s*\(", "<b>UPPER</b>(x) = MAYUSC(x);  <b>TRIM</b>(x) = quita los espacios de los extremos."),
-    (r"\|\|", "<b>a || b</b> = une textos (como &amp; en Excel)."),
-]
 
 
 def seccion(titulo, subtitulo=""):

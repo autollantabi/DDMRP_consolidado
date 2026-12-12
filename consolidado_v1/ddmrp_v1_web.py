@@ -29,6 +29,7 @@ import gzip
 import json
 import logging
 import math
+import os
 import re
 import sys
 import tempfile
@@ -47,14 +48,25 @@ if str(CARPETA_V1) not in sys.path:
     sys.path.insert(0, str(CARPETA_V1))
 
 import ddmrp_consolidado_v1 as consolidado          # grupos, leer_datos, tablas resumen (los mismos del escritorio)
-import ddmrp_v1_dlt                                 # tabla de tiempos DLT (leer / guardar)
+import ddmrp_v1_dlt_datos as ddmrp_v1_dlt                              # tabla de tiempos DLT (leer / guardar)
 import ddmrp_v1_excel                               # formato del Excel
 import ddmrp_v1_legible                             # fórmulas estilo Excel (pestaña Cálculos)
-from ddmrp_v1_ventana import AYUDA_SQL, NOMBRE_EXCEL, NOMBRE_VALIDACION, TITULO_VENTANA
+from ddmrp_v1_comun import AYUDA_SQL, NOMBRE_EXCEL, NOMBRE_VALIDACION, TITULO_VENTANA
 
-HOST = "127.0.0.1"                                  # solo este computador
-PUERTO = 8050
-HOSTS_PERMITIDOS = {f"127.0.0.1:{PUERTO}", f"localhost:{PUERTO}"}   # protege de otras páginas del navegador
+# Configuración por variables de entorno (valores por defecto: solo este computador, como antes).
+#   DDMRP_HOST              dirección donde escucha (0.0.0.0 en Docker)
+#   DDMRP_PORT              puerto (8050)
+#   DDMRP_ALLOWED_HOSTS     nombres de host permitidos en la cabecera Host, separados por coma (ej. ddmrp.empresa.com,
+#                           con o sin :puerto). "*" = cualquiera (solo si un proxy/portal ya controla el acceso).
+#   DDMRP_FRAME_ANCESTORS   sitios que pueden embeber la página en un iframe, separados por espacio
+#                           (ej. "https://portal.empresa.com"). Por defecto solo el mismo origen.
+HOST = os.environ.get("DDMRP_HOST", "127.0.0.1")
+PUERTO = int(os.environ.get("DDMRP_PORT", "8050"))
+_permitidos = [h.strip().lower() for h in os.environ.get("DDMRP_ALLOWED_HOSTS", "").split(",") if h.strip()]
+PERMITIR_TODOS_LOS_HOSTS = "*" in _permitidos
+HOSTS_PERMITIDOS = ({f"127.0.0.1:{PUERTO}", f"localhost:{PUERTO}"}
+                    | {h for h in _permitidos if h != "*"} | {f"{h}:{PUERTO}" for h in _permitidos if h != "*"})
+FRAME_ANCESTORS = os.environ.get("DDMRP_FRAME_ANCESTORS", "").strip() or "'self'"
 
 log = logging.getLogger("consolidado_v1_web")
 
@@ -320,6 +332,7 @@ class Manejador(BaseHTTPRequestHandler):
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(datos)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", f"frame-ancestors {FRAME_ANCESTORS}")
         if usar_gz:
             self.send_header("Content-Encoding", "gzip")
         for k, v in (extra or {}).items():
@@ -331,7 +344,7 @@ class Manejador(BaseHTTPRequestHandler):
         self._enviar(codigo, json.dumps(objeto, ensure_ascii=False, default=str).encode("utf-8"))
 
     def _permitido(self):
-        if self.headers.get("Host", "") not in HOSTS_PERMITIDOS:
+        if not PERMITIR_TODOS_LOS_HOSTS and self.headers.get("Host", "").lower() not in HOSTS_PERMITIDOS:
             self._json(403, {"error": "Host no permitido"})
             return False
         return True
@@ -423,7 +436,7 @@ def main():
     print(f"DDMRP Consolidado v1 (web) abierto en {url}")
     print("Para cerrarlo: Ctrl+C o cerrar esta consola.")
     print("=" * 80)
-    if "--sin-navegador" not in sys.argv:
+    if "--sin-navegador" not in sys.argv and not os.environ.get("DDMRP_NO_BROWSER"):
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
         servidor.serve_forever()

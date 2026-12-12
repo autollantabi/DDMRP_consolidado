@@ -1,0 +1,8 @@
+services:
+  ddmrp:
+    build: .
+    image: ddmrp-consolidado:latest
+    ports:
+      - "8050:8050"
+    env_file: .env            # copia .env.example a .env y complétalo
+    restart: unless-stopped

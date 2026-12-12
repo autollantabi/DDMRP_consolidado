@@ -9,3 +9,4 @@ logs/
 REPORTES DDMRP/
 venv/
 .venv/
+.env

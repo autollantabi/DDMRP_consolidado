@@ -1,0 +1,13 @@
+.git
+.gitignore
+.claude
+venv
+.venv
+__pycache__
+*.pyc
+logs
+REPORTES DDMRP
+documentacion
+# credenciales locales: nunca a la imagen
+**/config.py
+.env

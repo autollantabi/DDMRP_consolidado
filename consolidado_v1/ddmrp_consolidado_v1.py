@@ -41,7 +41,6 @@ sys.path.insert(0, str(CARPETA_V1 / "tablas_resumen"))            # tablas resum
 from config import POSTGRES
 
 import ddmrp_v1_motor as motor
-import ddmrp_v1_ventana
 
 log = logging.getLogger("consolidado_v1")
 
@@ -223,6 +222,7 @@ def editar_dlt(ventana):
 
 
 def main():
+    import ddmrp_v1_ventana                                # Qt: solo la versión de escritorio lo necesita
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
     grupos = []
     for carpeta in GRUPOS_PRODUCTO:
