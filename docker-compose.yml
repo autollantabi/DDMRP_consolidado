@@ -1,8 +1,8 @@
 services:
   ddmrp:
-    # Imagen: en el .env se puede poner DDMRP_IMAGE=REGISTRO/ddmrp-consolidado:1.0
-    # (si no se define, usa la imagen local ddmrp-consolidado:latest)
-    image: ${DDMRP_IMAGE:-ddmrp-consolidado:latest}
+    # Imagen: en el .env se puede poner DDMRP_IMAGE=grupovii/ddmrp:latest
+    # (si no se define, usa grupovii/ddmrp:latest)
+    image: ${DDMRP_IMAGE:-grupovii/ddmrp:latest}
     build: .                  # solo se usa en tu PC (docker compose build); en el servidor no hace falta
     container_name: ddmrp
     ports:
