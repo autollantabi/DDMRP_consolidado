@@ -824,7 +824,7 @@ const app = {grupos: [], paneles: {}, cargando: new Set(), pendientes: new Set()
 
 async function iniciar() {
   let cfg;
-  try { cfg = await api("GET", "/api/config"); }
+  try { cfg = await api("GET", "api/config"); }
   catch (e) { document.body.append(h("div", {class: "cargando"}, "No se pudo conectar con el programa: " + e.message)); return; }
   document.title = cfg.titulo;
   app.grupos = cfg.grupos;
@@ -873,7 +873,7 @@ async function cargarGrupo(i) {
   mensajeCarga(i, `Leyendo los datos y haciendo los cálculos de ${nombre}...`);
   esperando(true);
   let datos;
-  try { datos = await api("GET", `/api/grupo/${i}`); }
+  try { datos = await api("GET", `api/grupo/${i}`); }
   catch (e) {
     app.cargando.delete(i); esperando(false);
     mensajeCarga(i, `No se pudo leer ${nombre}:\n\n${e.message}`, true);
@@ -1086,11 +1086,11 @@ class Panel {
     esperando(true);
     this.estado("Actualizando: leyendo el DWH y haciendo los cálculos...");
     try {
-      const {id} = await api("POST", "/api/actualizar", {grupo: this.i, todo});
+      const {id} = await api("POST", "api/actualizar", {grupo: this.i, todo});
       let t;
       while (true) {
         await dormir(400);
-        t = await api("GET", "/api/progreso");
+        t = await api("GET", "api/progreso");
         if (t.id !== id) throw new Error("Se perdió el seguimiento de la actualización.");
         if (t.terminado) break;
         if (t.fase === "tablas" && t.nombre) {
@@ -1113,7 +1113,7 @@ class Panel {
         return;
       }
       this.estado("Actualizando: preparando la tabla...");
-      const datos = await api("GET", `/api/grupo/${this.i}`);
+      const datos = await api("GET", `api/grupo/${this.i}`);
       const faltan = this.columnas.filter(c => !datos.columnas.includes(c));
       if (faltan.length) { await mensaje("Actualizar", `Faltan columnas del reporte: ${faltan.join(", ")}`, "error"); return; }
       this.recargar(datos);                                  // con los filtros y el orden que estaban
@@ -1484,7 +1484,7 @@ class Panel {
     this.estado(`Exportando ${fmt(n)} ítems a Excel...`);
     esperando(true);
     try {
-      const r = await fetch("/api/exportar", {method: "POST", headers: {"Content-Type": "application/json", "X-DDMRP": "1"},
+      const r = await fetch("api/exportar", {method: "POST", headers: {"Content-Type": "application/json", "X-DDMRP": "1"},
         body: JSON.stringify({grupo: this.i, indices: this.indices, validacion, ver_ocultas: this.verOcultas,
                               abiertos: Object.fromEntries(this.grupos.map(g => [g.nombre, g.abierto])),
                               buscar: this.buscado.trim(),
@@ -1777,7 +1777,7 @@ async function tiemposDLT() {
   if (app.ocupado || app.cargando.size) { await mensaje("Tiempos DLT", "Espera a que termine de leer o actualizar los datos."); return; }
   let datos;
   esperando(true);
-  try { datos = await api("GET", "/api/dlt"); }
+  try { datos = await api("GET", "api/dlt"); }
   catch (e) { esperando(false); await mensaje("Tiempos DLT", `No se pudo abrir la tabla de tiempos DLT:\n\n${e.message}`, "error"); return; }
   esperando(false);
   const guardado = await new VentanaDLT(datos).abrir();
@@ -1994,7 +1994,7 @@ class VentanaDLT {
     const [n, c, q] = this.cambios();
     if (!n.length && !c.length && !q.size) return;
     if (!await preguntar("Deshacer cambios", "¿Descartar los cambios sin guardar y volver a leer la tabla?")) return;
-    try { this.d = await api("GET", "/api/dlt"); this.cargar(this.d); }
+    try { this.d = await api("GET", "api/dlt"); this.cargar(this.d); }
     catch (e) { await mensaje("Deshacer cambios", `No se pudo volver a leer la tabla:\n\n${e.message}`, "error"); }
   }
 
@@ -2047,7 +2047,7 @@ class VentanaDLT {
     if (!await preguntar("Guardar en el DWH", `Se van a guardar estos cambios en ${this.d.tabla}:\n\n` + lineas.join("\n") +
                          "\n\nDespués se recalculan DLT MAX y DLT MIN y las pestañas del consolidado. ¿Continuar?")) return;
     esperando(true);
-    try { await api("POST", "/api/dlt/guardar", {nuevas, cambiadas, quitadas: [...quitadas]}); }
+    try { await api("POST", "api/dlt/guardar", {nuevas, cambiadas, quitadas: [...quitadas]}); }
     catch (e) { esperando(false); await mensaje("Guardar", `No se guardó nada (el DWH quedó como estaba):\n\n${e.message}`, "error"); return; }
     esperando(false);
     this.guardado = true;
