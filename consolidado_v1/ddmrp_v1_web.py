@@ -379,6 +379,9 @@ class Manejador(BaseHTTPRequestHandler):
         if ruta in ("/", "/index.html"):
             pagina = PAGINA.encode("utf-8")
             self._enviar(200, pagina, "text/html; charset=utf-8", gz=gzip.compress(pagina))
+        elif ruta == "/api/version":                        # qué versión está corriendo (la fija el build de Docker)
+            self._json(200, {"commit": os.environ.get("DDMRP_COMMIT", "desconocido"),
+                             "build": os.environ.get("DDMRP_BUILD_DATE", "desconocido")})
         elif ruta == "/api/config":
             self._json(200, {"titulo": TITULO_VENTANA, "grupos": [g.NOMBRE for g in e.grupos]})
         elif m := re.fullmatch(r"/api/grupo/(\d+)", ruta):
@@ -434,6 +437,7 @@ def main():
     url = f"http://localhost:{PUERTO}"
     print("=" * 80)
     print(f"DDMRP Consolidado v1 (web) abierto en {url}")
+    print(f"Versión: commit {os.environ.get('DDMRP_COMMIT', 'desconocido')} · build {os.environ.get('DDMRP_BUILD_DATE', 'desconocido')}")
     print("Para cerrarlo: Ctrl+C o cerrar esta consola.")
     print("=" * 80)
     if "--sin-navegador" not in sys.argv and not os.environ.get("DDMRP_NO_BROWSER"):

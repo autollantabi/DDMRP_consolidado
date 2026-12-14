@@ -1,0 +1,48 @@
+name: Deploy DDMRP
+
+# Se ejecuta en un runner autoalojado instalado en el servidor Docker (sin SSH entrante).
+on:
+  push:
+    branches: [main-deploy]
+  workflow_dispatch:          # también se puede lanzar a mano desde la pestaña Actions
+
+concurrency:
+  group: deploy-ddmrp
+  cancel-in-progress: false   # un despliegue a la vez
+
+env:
+  IMAGE: grupovii/ddmrp
+  DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/home/administrador/ddmrp' }}   # carpeta con docker-compose.yml y .env
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux]
+    permissions:
+      contents: read
+    env:
+      DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+      DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build de la imagen
+        run: |
+          docker build \
+            --build-arg GIT_SHA="${GITHUB_SHA::7}" \
+            --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            -t "$IMAGE:latest" -t "$IMAGE:${GITHUB_SHA::7}" .
+
+      # Opcional: deja una copia en Docker Hub. Se omite si no hay credenciales configuradas.
+      - name: Push a Docker Hub
+        if: ${{ env.DH_USER != '' }}
+        run: |
+          echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:${GITHUB_SHA::7}"
+
+      - name: Desplegar
+        run: |
+          cd "$DEPLOY_DIR"
+          docker compose up -d --no-build --force-recreate
+          docker image prune -f
+          docker compose ps
