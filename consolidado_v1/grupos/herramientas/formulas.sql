@@ -18,7 +18,7 @@
 --   - Se calcula con TODOS los decimales. Solo se redondea donde la fórmula lo dice.
 --   - Una columna nueva se muestra en el reporte si se agrega a COLUMNAS_REPORTE en grupo.py (en esta misma carpeta).
 --   - Las columnas que empiezan con _ son auxiliares (se usan en otras fórmulas, no se muestran).
---   - Vacío (NULL) en los PEDIDOS y en MESES X PEDIR PARA PISO = lo que en Excel sale como "E".
+--   - Vacío (NULL) en los PEDIDOS = lo que en Excel sale como "E".
 --
 -- DICCIONARIO EXCEL -> SQL:
 --   SI(cond; a; b)                  CASE WHEN cond THEN a ELSE b END
@@ -246,8 +246,8 @@ GREATEST("FLUJO NETO (NFP)" - "MAX ADU" * "DLT" / 3, 0)                       AS
 ROUND("STOCK TOTAL" - "DLT" * COALESCE("_ADU CON PICOS", 0), 2)               AS "_OBS STOCK PROY",
 
 
--- @PASO 7 · MESES DE STOCK, MESES A PEDIR Y ZONAS
--- Meses que cubre el stock proyectado (número; vacío = infinito). Lo usan las dos columnas de abajo.
+-- @PASO 7 · MESES DE STOCK Y ZONAS
+-- Meses que cubre el stock proyectado (número; vacío = infinito). Lo usa # MES DE STOCK PROYECT MAX ADU DLT.
 --   REVISAR PARA INACTIVAR -> 0 | PEDIR MESES X CATEGORIA -> MESES EN PISO X CATEGORIA
 --   PEDIR BAJO CALCULO -> STOCK PROYECTADO DLT CON MAX ADU / MAX ADU / 30 | INFINITO... -> vacío
 CASE "VALIDADOR"
@@ -257,16 +257,6 @@ CASE "VALIDADOR"
     WHEN 'FALSO'                   THEN 0
 END                                                                           AS "_MES DE STOCK",
 
--- MESES X PEDIR PARA PISO (Excel: =SI.ERROR(SI(BH<=0; BK; SI(Y(BH>0; BH/AF/30>BK); BK;
---   SI(Y(BH>0; BH/AF/30<BK); BK-BH/AF/30; "E"))); 0)   BH = stock proyectado, AF = MAX ADU, BK = meses en piso)
-CASE
-    WHEN "STOCK PROYECTADO DLT CON MAX ADU" <= 0 THEN "MESES EN PISO X CATEGORIA"
-    WHEN "MAX ADU" = 0 THEN 0
-    WHEN "STOCK PROYECTADO DLT CON MAX ADU" / "MAX ADU" / 30 > "MESES EN PISO X CATEGORIA" THEN "MESES EN PISO X CATEGORIA"
-    WHEN "STOCK PROYECTADO DLT CON MAX ADU" / "MAX ADU" / 30 < "MESES EN PISO X CATEGORIA"
-        THEN "MESES EN PISO X CATEGORIA" - "STOCK PROYECTADO DLT CON MAX ADU" / "MAX ADU" / 30
-END                                                                           AS "MESES X PEDIR PARA PISO",
-
 -- ZONA ROJA (TOR) = ZONA ROJA BASE + ZONA ROJA SEGURIDAD
 "ZONA ROJA BASE" + "ZONA ROJA SEGURIDAD"                                      AS "ZONA ROJA (TOR)",
 
@@ -275,21 +265,13 @@ CASE WHEN "_OBS NFP" <= "_OBS TOG" THEN GREATEST("_OBS TOG" - "_OBS NFP", 0) ELS
                                                                               AS "_OBS TAMAÑO PEDIDO",
 
 
--- @PASO 8 · BUFFER Y PEDIDO A PISO
+-- @PASO 8 · MESES DE STOCK PROYECTADO, ZONA AMARILLA Y OBSERVACIONES
 -- # MES DE STOCK PROYECT MAX ADU DLT: los meses del stock proyectado, o INFINITO si no hay ventas
 CASE WHEN "VALIDADOR" = 'INFINITO REVISAR FALTA DE VENTAS' THEN 'INFINITO'
      ELSE "_MES DE STOCK"::text END                                           AS "# MES DE STOCK PROYECT MAX ADU DLT",
 
--- MESES X PEDIR TOTAL = MESES EN PISO + DLT - meses de stock proyectado   (0 si es negativo o infinito)
-CASE WHEN "VALIDADOR" = 'INFINITO REVISAR FALTA DE VENTAS' THEN 0
-     ELSE GREATEST("MESES EN PISO + DLT X CATEGORIA CON MAX ADU" - "_MES DE STOCK", 0) END
-                                                                              AS "MESES X PEDIR TOTAL",
-
 -- LIMITE ZONA AMARILLA (TOY) = ZONA AMARILLA + ZONA ROJA (TOR)
 "ZONA AMARILLA" + "ZONA ROJA (TOR)"                                           AS "LIMITE ZONA AMARILLA (TOY)",
-
--- PEDIDO SUGERIDO AJUSTADO A PISO = REDONDEA.PAR(MESES X PEDIR PARA PISO * MAX ADU * 30)
-PAR("MESES X PEDIR PARA PISO" * "MAX ADU" * 30)                               AS "PEDIDO SUGERIDO AJUSTADO A PISO",
 
 -- OBSERVACIONES: INACTIVAR si el tamaño de pedido es 0 y no hay stock | LIQUIDAR si es 0 y queda stock proyectado
 CASE
@@ -299,12 +281,30 @@ CASE
 END                                                                           AS "OBSERVACIONES",
 
 
--- @PASO 9 · TAMAÑO DEL BUFFER
+-- @PASO 9 · MESES X PEDIR TOTAL Y TAMAÑO DEL BUFFER
+-- MESES X PEDIR TOTAL = MESES EN PISO X CATEGORIA - # MES DE STOCK PROYECT MAX ADU DLT
+--   (Excel: =SI.ERROR(SI(Y(BD>=0;BD<=BF);BF-BD;SI(Y(BD>=0;BD>BF);0;SI(BD<0;BF;"e")));0)
+--    BD = # MES DE STOCK PROYECT MAX ADU DLT, BF = MESES EN PISO X CATEGORIA)
+--   si # MES DE STOCK es INFINITO (sin ventas)                         -> 0
+--   si # MES DE STOCK es 0 o más y menor o igual a MESES EN PISO       -> MESES EN PISO X CATEGORIA - # MES DE STOCK
+--   si # MES DE STOCK es mayor a MESES EN PISO                         -> 0
+--   si # MES DE STOCK es negativo                                      -> MESES EN PISO X CATEGORIA
+--   cualquier otro caso                                                -> 0
+CASE
+    WHEN "# MES DE STOCK PROYECT MAX ADU DLT" = 'INFINITO' THEN 0
+    WHEN COALESCE("# MES DE STOCK PROYECT MAX ADU DLT"::numeric, 0) >= 0
+     AND COALESCE("# MES DE STOCK PROYECT MAX ADU DLT"::numeric, 0) <= "MESES EN PISO X CATEGORIA"
+        THEN "MESES EN PISO X CATEGORIA" - COALESCE("# MES DE STOCK PROYECT MAX ADU DLT"::numeric, 0)
+    WHEN COALESCE("# MES DE STOCK PROYECT MAX ADU DLT"::numeric, 0) >= 0
+     AND COALESCE("# MES DE STOCK PROYECT MAX ADU DLT"::numeric, 0) > "MESES EN PISO X CATEGORIA"
+        THEN 0
+    WHEN COALESCE("# MES DE STOCK PROYECT MAX ADU DLT"::numeric, 0) < 0
+        THEN "MESES EN PISO X CATEGORIA"
+    ELSE 0
+END                                                                           AS "MESES X PEDIR TOTAL",
+
 -- TAMAÑO BUFFER (TOG) = ZONA VERDE + LIMITE ZONA AMARILLA (TOY)
 "ZONA VERDE" + "LIMITE ZONA AMARILLA (TOY)"                                   AS "TAMAÑO BUFFER (TOG)",
-
--- # DE MESES DEL PEDIDO SEGÚN MAX ADU = PEDIDO SUGERIDO AJUSTADO A PISO / MAX ADU / 30   (0 si no hay ADU)
-COALESCE("PEDIDO SUGERIDO AJUSTADO A PISO" / NULLIF("MAX ADU", 0) / 30, 0)    AS "# DE MESES DEL PEDIDO SEGÚN MAX ADU",
 
 
 -- @PASO 10 · PEDIDOS DDMRP
@@ -351,3 +351,13 @@ CASE
         THEN "TAMAÑO 3 MESES SEGÚN MAX ADU"
     ELSE "PEDIDO AJUSTADO DDMRP"
 END                                                                           AS "PEDIDO AJUSTADO DDMRP AJUS TAMAÑO MAX 3 MESES",
+
+
+-- @PASO 12 · PEDIDO A PISO
+-- PEDIDO SUGERIDO AJUSTADO A PISO = REDONDEA.PAR(MESES X PEDIR TOTAL * MAX ADU * 30)
+PAR("MESES X PEDIR TOTAL" * "MAX ADU" * 30)                                         AS "PEDIDO SUGERIDO AJUSTADO A PISO",
+
+
+-- @PASO 13 · MESES DEL PEDIDO
+-- # DE MESES DEL PEDIDO SEGÚN MAX ADU = PEDIDO SUGERIDO AJUSTADO A PISO / MAX ADU / 30   (0 si no hay ADU)
+COALESCE("PEDIDO SUGERIDO AJUSTADO A PISO" / NULLIF("MAX ADU", 0) / 30, 0)    AS "# DE MESES DEL PEDIDO SEGÚN MAX ADU",
