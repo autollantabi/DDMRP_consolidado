@@ -38,6 +38,7 @@ SQL_TEMPLATE = """
 SELECT
     T0."ItemCode" AS "codigo",
     T0."ItemName" AS "nombre_item",
+    T0."CodeBars" AS "codigo_barras",
     COALESCE(
         MAX(T2."ItmsGrpNam"),
         'NO EXISTE PROPIEDAD ACTIVA'
@@ -117,7 +118,8 @@ LEFT JOIN "{schema}"."OITG" T2
 WHERE T1."WhsCode" IN ({bodegas_in})
 GROUP BY
     T0."ItemCode",
-    T0."ItemName";
+    T0."ItemName",
+    T0."CodeBars";
 """
 
 
@@ -134,9 +136,9 @@ def extraer():
             datos = cur.fetchall()
             if not datos:
                 log.warning("No se encontraron datos para el esquema %s", schema)
-            # columnas en el orden de la tabla: codigo, nombre_item, propiedad, empresa, sum
-            filas += [(f"{emp['abreviatura']}{SEPARADOR}{codigo}", nombre_item, propiedad, emp["codigo"], stock)
-                      for codigo, nombre_item, propiedad, stock in datos]
+            # columnas en el orden del INSERT: codigo, nombre_item, codigo_barras, propiedad, empresa, sum
+            filas += [(f"{emp['abreviatura']}{SEPARADOR}{codigo}", nombre_item, codigo_barras, propiedad, emp["codigo"], stock)
+                      for codigo, nombre_item, codigo_barras, propiedad, stock in datos]
             log.info("Extraídas %s filas de %s (bodegas %s)", len(datos), schema, emp["bodegas"])
     finally:
         conn.close()
@@ -150,52 +152,63 @@ CREATE = f"""
 CREATE TABLE IF NOT EXISTS {PG_SCHEMA}.{PG_TABLA} (
     codigo   varchar,
     nombre_item varchar,
+    codigo_barras varchar,
     propiedad varchar,
     empresa  varchar,
     sum      bigint
 )
 """
 
-# Si la tabla ya existía sin nombre_item ni propiedad, CREATE TABLE IF NOT EXISTS no las agrega
+# Si la tabla ya existía sin nombre_item, propiedad o codigo_barras, CREATE TABLE IF NOT EXISTS no las agrega
 ALTER = (f"ALTER TABLE {PG_SCHEMA}.{PG_TABLA} "
-         f"ADD COLUMN IF NOT EXISTS nombre_item varchar, ADD COLUMN IF NOT EXISTS propiedad varchar")
+         f"ADD COLUMN IF NOT EXISTS nombre_item varchar, ADD COLUMN IF NOT EXISTS propiedad varchar, "
+         f"ADD COLUMN IF NOT EXISTS codigo_barras varchar")
 
-INSERT = f"INSERT INTO {PG_SCHEMA}.{PG_TABLA} (codigo, nombre_item, propiedad, empresa, sum) VALUES %s"
+INSERT = (f"INSERT INTO {PG_SCHEMA}.{PG_TABLA} (codigo, nombre_item, codigo_barras, propiedad, empresa, sum) "
+          f"VALUES %s")
 
 # ---------------------------------------------------------------------------
 # HOMOLOGACIÓN: el stock de STOX con propiedad ROADWING PESADO se SUMA al ítem de
-# AUTOLLANTA que tiene el mismo nombre (igual que vw_ddmrp_ventas hace con las ventas)
+# AUTOLLANTA que tiene el mismo CÓDIGO DE BARRAS (OITM.CodeBars), igual que vw_ddmrp_ventas
 #   AUTOLLANTA.sum = AUTOLLANTA.sum + STOX.sum      (STOX conserva su stock)
-# El nombre se compara sin importar mayúsculas ni espacios al inicio/final.
+# Sin código de barras no se pasa, y solo si ese código de barras es único en AUTOLLANTA.
 # ---------------------------------------------------------------------------
 SQL_SUMAR_STOCK_ROADWING = f"""
 UPDATE {PG_SCHEMA}.{PG_TABLA} au
 SET sum = au.sum + st.sum
 FROM (
-    SELECT UPPER(TRIM(nombre_item)) AS nombre, SUM(sum) AS sum
+    SELECT TRIM(codigo_barras) AS barras, SUM(sum) AS sum
     FROM {PG_SCHEMA}.{PG_TABLA}
     WHERE empresa = 'STOX' AND propiedad = 'ROADWING PESADO'
-    GROUP BY UPPER(TRIM(nombre_item))
+      AND NULLIF(TRIM(codigo_barras), '') IS NOT NULL
+    GROUP BY TRIM(codigo_barras)
 ) st
-WHERE au.empresa = 'AUTOLLANTA' AND UPPER(TRIM(au.nombre_item)) = st.nombre
+WHERE au.empresa = 'AUTOLLANTA'
+  AND TRIM(au.codigo_barras) = st.barras
+  AND NOT EXISTS (SELECT 1 FROM {PG_SCHEMA}.{PG_TABLA} x
+                  WHERE x.empresa = 'AUTOLLANTA' AND TRIM(x.codigo_barras) = st.barras AND x.codigo <> au.codigo)
 """
 
 # ---------------------------------------------------------------------------
 # HOMOLOGACIÓN: el stock de MAXXIMUNDO con propiedad CST MOTO (llantas moto CST) se SUMA
-# al ítem de STOX que tiene el mismo nombre (igual que vw_ddmrp_ventas hace con las ventas)
+# al ítem de STOX que tiene el mismo CÓDIGO DE BARRAS (OITM.CodeBars), igual que vw_ddmrp_ventas
 #   STOX.sum = STOX.sum + MAXXIMUNDO.sum            (MAXXIMUNDO conserva su stock)
-# El nombre se compara sin importar mayúsculas ni espacios al inicio/final.
+# Sin código de barras no se pasa, y solo si ese código de barras es único en STOX.
 # ---------------------------------------------------------------------------
 SQL_SUMAR_STOCK_CST = f"""
 UPDATE {PG_SCHEMA}.{PG_TABLA} st
 SET sum = st.sum + ma.sum
 FROM (
-    SELECT UPPER(TRIM(nombre_item)) AS nombre, SUM(sum) AS sum
+    SELECT TRIM(codigo_barras) AS barras, SUM(sum) AS sum
     FROM {PG_SCHEMA}.{PG_TABLA}
     WHERE empresa = 'MAXXIMUNDO' AND propiedad = 'CST MOTO'
-    GROUP BY UPPER(TRIM(nombre_item))
+      AND NULLIF(TRIM(codigo_barras), '') IS NOT NULL
+    GROUP BY TRIM(codigo_barras)
 ) ma
-WHERE st.empresa = 'STOX' AND UPPER(TRIM(st.nombre_item)) = ma.nombre
+WHERE st.empresa = 'STOX'
+  AND TRIM(st.codigo_barras) = ma.barras
+  AND NOT EXISTS (SELECT 1 FROM {PG_SCHEMA}.{PG_TABLA} x
+                  WHERE x.empresa = 'STOX' AND TRIM(x.codigo_barras) = ma.barras AND x.codigo <> st.codigo)
 """
 
 
@@ -209,10 +222,10 @@ def cargar(filas):
                 cur.execute(f"TRUNCATE TABLE {PG_SCHEMA}.{PG_TABLA};")
                 if filas:
                     execute_values(cur, INSERT, filas, page_size=5000)
-                # stock de ROADWING PESADO de STOX -> se suma en AUTOLLANTA (mismo nombre de ítem)
+                # stock de ROADWING PESADO de STOX -> se suma en AUTOLLANTA (mismo código de barras)
                 cur.execute(SQL_SUMAR_STOCK_ROADWING)
                 log.info("Stock ROADWING PESADO de STOX sumado a AUTOLLANTA en %s ítems", cur.rowcount)
-                # stock de CST MOTO de MAXXIMUNDO -> se suma en STOX (mismo nombre de ítem)
+                # stock de CST MOTO de MAXXIMUNDO -> se suma en STOX (mismo código de barras)
                 cur.execute(SQL_SUMAR_STOCK_CST)
                 log.info("Stock CST MOTO de MAXXIMUNDO sumado a STOX en %s ítems", cur.rowcount)
         log.info("Cargadas %s filas en %s.%s", len(filas), PG_SCHEMA, PG_TABLA)
