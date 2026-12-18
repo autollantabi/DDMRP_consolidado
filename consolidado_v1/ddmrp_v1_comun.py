@@ -29,3 +29,31 @@ AYUDA_SQL = [
     (r"\bUPPER\s*\(|\bTRIM\s*\(", "<b>UPPER</b>(x) = MAYUSC(x);  <b>TRIM</b>(x) = quita los espacios de los extremos."),
     (r"\|\|", "<b>a || b</b> = une textos (como &amp; en Excel)."),
 ]
+
+# Filtro "Empresa · Marca": cada ítem como "EMPRESA · MARCA" (no es columna del reporte ni cambia cálculos: solo
+# filtra, en la ventana y en la web). Al abrir vienen marcadas las combinaciones de VISTAS de grupo.py (las reglas);
+# el usuario puede marcar o quitar otras mientras usa el programa (no se guarda nada). El botón con el nombre de la
+# vista (p. ej. "General LLANTAS"), dentro de la lista del filtro, vuelve a marcar las reglas.
+COLUMNA_EMPRESA_MARCA = "EMPRESA · MARCA"
+SIN_MARCA = "(SIN MARCA)"
+
+
+def _texto(serie):
+    return serie.fillna("").astype(str).str.strip().str.upper()
+
+
+def columna_empresa_marca(df):
+    """Valor del filtro de cada fila: "EMPRESA · MARCA"."""
+    marca = _texto(df["MARCA"])
+    return _texto(df["EMPRESA"]) + " · " + marca.where(marca != "", SIN_MARCA)
+
+
+def combinaciones_vistas(vistas, existentes=None):
+    """[(nombre de la vista, ["EMPRESA · MARCA", ...])] de VISTAS de grupo.py. existentes: solo las que hay en los datos."""
+    resultado = []
+    for nombre, por_empresa in (vistas or {}).items():
+        valores = [f"{e.strip().upper()} · {m.strip().upper()}" for e, marcas in por_empresa.items() for m in marcas]
+        if existentes is not None:
+            valores = [v for v in valores if v in existentes]
+        resultado.append((nombre, list(dict.fromkeys(valores))))
+    return resultado

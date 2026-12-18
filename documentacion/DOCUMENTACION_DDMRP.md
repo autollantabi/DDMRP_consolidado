@@ -131,7 +131,7 @@ Variables de la versión web (`ddmrp_v1_web.py`; sin ellas funciona como antes, 
 | `ddmrp_v1_motor.py` | Arma la consulta (`WITH paso_0 AS MATERIALIZED (…) …`) y cambia `PAR(x)` por REDONDEA.PAR. No se toca. |
 | `ddmrp_v1_ventana.py` | Ventana de escritorio (Qt / PySide6). |
 | `ddmrp_v1_web.py` | La misma ventana en el navegador (también es la que corre en Docker). |
-| `ddmrp_v1_comun.py` | Lo que comparten escritorio y web sin depender de Qt: título, nombres de los Excel y la ayuda de la pestaña Cálculos. |
+| `ddmrp_v1_comun.py` | Lo que comparten escritorio y web sin depender de Qt: título, nombres de los Excel, la ayuda de la pestaña Cálculos y el filtro Empresa · Marca (`columna_empresa_marca`, `combinaciones_vistas`). |
 | `ddmrp_v1_legible.py` | Pestaña Cálculos: muestra cada fórmula del .sql como fórmula de Excel. |
 | `ddmrp_v1_excel.py` | *Exportar a Excel* y *Excel de validación* (formatos, colores, columnas que no se exportan). |
 | `ddmrp_v1_dlt.py` | Ventana *Tiempos DLT* de escritorio (Qt). |
@@ -177,9 +177,26 @@ ddmrp_medidastop ────────────┘  6 ddmrp_medidas_top   
 - Cada condición del WHERE sale como tarjeta en *Filtros fijos* y como un paso del embudo en la pestaña Filtros.
 - **Las fórmulas de LUBRICANTES y HERRAMIENTAS son las mismas de LLANTAS** (`formulas.sql` igual, solo cambia el título).
 - La columna GRUPO (`dit_grupo`) se muestra como **LÍNEA NEGOCIO** (`NOMBRES_ENCABEZADO`); por dentro sigue siendo GRUPO.
-- Filtros de la ventana: LLANTAS 8 (Empresa, Código ítem, Línea negocio, Propiedad, Marca, Diseño, Antigüedad,
-  Clasificación); LUBRICANTES 10 (más Aplicación y Clasificación ítem); HERRAMIENTAS 11 (más Categoría, Subgrupo,
-  Subgrupo1 y Tipo).
+- Filtros de la ventana: LLANTAS 9 (Empresa · Marca, Empresa, Código ítem, Línea negocio, Propiedad, Marca, Proveedor,
+  Antigüedad, Clasificación); LUBRICANTES 11 (más Aplicación y Clasificación ítem); HERRAMIENTAS 13 (más Categoría,
+  Subgrupo, Subgrupo1 y Tipo). **Proveedor** filtra por el proveedor 1 (columna PROV1). Diseño ya no es filtro
+  (18/12/2026); la columna DISEÑO sigue en el reporte.
+- **Filtro Empresa · Marca** (desde el 18/12/2026): lista en **árbol**, como el filtro de fechas de Power BI: cada
+  empresa con su casilla y, al desplegarla (›), sus marcas. Marcar la empresa marca todas sus marcas; la casilla a
+  medias indica que solo tiene algunas. Al abrir la pestaña vienen **marcadas las reglas** de `VISTAS` en `grupo.py`
+  (qué marcas van con cada empresa). El usuario puede marcar otra marca (por ejemplo AUTOLLANTA › PRINX) o una empresa
+  entera, o quitarlas, mientras usa el programa: **no se guarda nada**;
+  al volver a abrir, o con el botón **"General …"** que está dentro de la lista del filtro, vuelven las reglas.
+  "Limpiar filtros" lo deja en (Todas). No es una columna del reporte, no sale en el Excel (solo se anota como filtro
+  aplicado) y no cambia ningún cálculo. AUTOMAX no está en las reglas.
+
+  | Regla (botón) | Empresa → marcas | Ítems al abrir (18/12/2026) |
+  |---|---|---|
+  | General LLANTAS | AUTOLLANTA → MAXTREK, FORTUNE, ROADWING · MAXXIMUNDO → MAXXIS, ROADCRUZA, APLUS, HAOHUA, KEYSTONE · STOX → ROADWING, CST, FARROAD BRAND, ANTARES, WONDERLAND, ANSU, BAYI, BYCROSS | 2,647 de 5,775 |
+  | General LUBRICANTES | MAXXIMUNDO → SHELL, PENNZOIL | 183 de 368 |
+  | General HERRAMIENTAS | IKONIX → UYUSTOOLS, SATA, DONG CHENG | 2,089 de 2,484 |
+
+  Para cambiar las reglas para todos se edita `VISTAS` en `grupo.py` (los nombres iguales a la columna MARCA).
 - Indicadores (los 3 grupos): ítems con pedido a piso, PEDIDO AJUSTADO DDMRP, PEDIDO AJUSTADO DDMRP JP y
   PEDIDO SUGERIDO AJUSTADO A PISO.
 
@@ -425,7 +442,7 @@ Cada una es una sola transacción (`CREATE TABLE IF NOT EXISTS` → `ALTER … A
 | `ddmrp_proveedores_dlt.py` → `core.ddmrp_proveedores_dlt` | tabla cargada a mano | DLT MAX y DLT MIN |
 | `ddmrp_proveedor_item.py` → `core.ddmrp_proveedor_item` | `dim_item`, importaciones | Proveedor 1 y 2 con nombre (IKONIX por marca) |
 | `ddmrp_medidas_top.py` → `core.ddmrp_medidas_top` | `core.ddmrp_medidastop` | TOP = 'SI' si la descripción tiene una medida TOP |
-| `ddmrp_abc.py` → `core.ddmrp_abc` | `hec_ventas` | Score 20 % unidades + 30 % venta + 50 % utilidad: A hasta 80 %, B hasta 95 %, C el resto; nuevo → C; venta ≤ 0 → D |
+| `ddmrp_abc.py` → `core.ddmrp_abc` | `hec_ventas` | Score 20 % unidades + 30 % venta + 50 % utilidad: A hasta 80 %, B hasta 95 %, C el resto; nuevo → C; venta ≤ 0 → D. En la consulta principal, el ítem que no está en `core.ddmrp_abc` (CLASIF. PARETO vacía) sale como **D** (desde el 18/12/2026; no cambia ningún cálculo: MESES EN PISO X CATEGORIA ya daba 2) |
 
 Vistas que lee la consulta principal (se calculan al momento): `core.vw_ddmrp_ventas` (ventas 365 / 90 días, mes
 actual, pico, última venta; homologa las ventas por código de barras único en la empresa destino; si no hay
@@ -469,6 +486,7 @@ MESES), `EN STOCK > 4` (días mínimos), 9999 (sin ventas con stock), 60 / 100 d
 | Agregar un grupo de producto | copiar una carpeta de `grupos\`, ajustar sus 3 archivos y agregarla en `GRUPOS_PRODUCTO` de `ddmrp_consolidado_v1.py` |
 | Agregar, quitar o cambiar un proveedor con DLT | botón *⏱ Tiempos DLT* |
 | Cambiar días, factores o umbrales | `core.ddmrp_parametros` |
+| Cambiar las reglas del filtro Empresa · Marca (las que vienen marcadas) | `VISTAS` en `grupos\<grupo>\grupo.py` |
 | Publicar la versión web en el servidor | push a la rama `main-deploy` (`.github\workflows\deploy.yml`); conexiones y accesos en el `.env` del servidor |
 
 **Errores comunes:** *column "…" does not exist* (la fórmula usa una columna de un paso posterior o del mismo

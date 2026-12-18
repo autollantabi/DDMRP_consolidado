@@ -68,7 +68,7 @@ SELECT
     b.dit_partida_arancelaria                             AS "PARTIDA ARANCELARIA",
     b.dit_antiguedad                                      AS "ANT.",
     COALESCE(t.top, 'NO')                                 AS "TOP",
-    f.segmento_final                                      AS "CLASIF. PARETO",
+    COALESCE(NULLIF(TRIM(f.segmento_final), ''), 'D')        AS "CLASIF. PARETO",     -- sin clasificación = D
     b.dit_activo                                          AS "ACTIVO",
     b.dit_compra                                          AS "ARTICULO_COMPRA",
     -- ventas

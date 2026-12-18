@@ -150,12 +150,24 @@ INDICADORES = [
 
 # Filtros de la ventana: (etiqueta, columna). Lista desplegable donde también se puede escribir:
 # si lo escrito es un valor de la lista filtra exacto, si no filtra "contiene".
+# Filtro "Empresa · Marca" (el primero de FILTROS_VENTANA): reglas de qué marcas van con cada empresa. Al abrir
+# la pestaña vienen MARCADAS; el usuario puede marcar otras combinaciones o quitarlas en la lista del filtro
+# (no se guarda nada) y el botón con el nombre de la regla las vuelve a marcar. No es columna del reporte ni
+# cambia cálculos: solo filtra. Los nombres deben ser iguales a la columna MARCA. AUTOMAX no va (18/12/2026).
+VISTAS = {
+    "General HERRAMIENTAS": {
+        "IKONIX": ["UYUSTOOLS", "SATA", "DONG CHENG"],
+    },
+}
+
 FILTROS_VENTANA = [
+    ("Empresa · Marca", "EMPRESA · MARCA"),
     ("Empresa",     "EMPRESA"),
     ("Código ítem", "CODIGO_ITEM"),
     ("Línea negocio", "GRUPO"),
     ("Propiedad",   "PROPIEDAD"),
     ("Marca",       "MARCA"),
+    ("Proveedor",   "PROV1"),
     ("Categoría",   "CATEGORIA"),
     ("Subgrupo",    "SUBGRUPO"),
     ("Subgrupo1",   "SUBGRUPO1"),

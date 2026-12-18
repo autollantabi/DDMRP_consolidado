@@ -51,7 +51,8 @@ import ddmrp_consolidado_v1 as consolidado          # grupos, leer_datos, tablas
 import ddmrp_v1_dlt_datos as ddmrp_v1_dlt                              # tabla de tiempos DLT (leer / guardar)
 import ddmrp_v1_excel                               # formato del Excel
 import ddmrp_v1_legible                             # fórmulas estilo Excel (pestaña Cálculos)
-from ddmrp_v1_comun import AYUDA_SQL, NOMBRE_EXCEL, NOMBRE_VALIDACION, TITULO_VENTANA
+from ddmrp_v1_comun import (AYUDA_SQL, COLUMNA_EMPRESA_MARCA, NOMBRE_EXCEL, NOMBRE_VALIDACION, TITULO_VENTANA,
+                            columna_empresa_marca, combinaciones_vistas)
 
 # Configuración por variables de entorno (valores por defecto: solo este computador, como antes).
 #   DDMRP_HOST              dirección donde escucha (0.0.0.0 en Docker)
@@ -134,6 +135,14 @@ def preparar(grupo, df, embudo, sql, formulas):
         })
 
     valores = {c: [a_json(v) for v in df[c].tolist()] for c in columnas}
+    # filtro "Empresa · Marca": solo para filtrar, no es columna de la tabla ni del Excel. Al abrir vienen marcadas
+    # las reglas de VISTAS de grupo.py; el botón "General ..." de su lista las vuelve a marcar (no se guarda nada)
+    virtuales, predefinidos = {}, {}
+    if {"EMPRESA", "MARCA"} <= set(columnas):
+        virtuales[COLUMNA_EMPRESA_MARCA] = columna_empresa_marca(df).tolist()
+        reglas = combinaciones_vistas(getattr(grupo, "VISTAS", None), set(virtuales[COLUMNA_EMPRESA_MARCA]))
+        if reglas:
+            predefinidos[COLUMNA_EMPRESA_MARCA] = [[n, v] for n, v in reglas]
     # filtro obligatorio para exportar (una sola opción), como en la ventana
     etiquetas_filtro = {c: e for e, c in grupo.FILTROS_VENTANA if c in columnas}
     obligatorio = getattr(grupo, "FILTRO_OBLIGATORIO_EXPORTAR", None)
@@ -164,7 +173,10 @@ def preparar(grupo, df, embudo, sql, formulas):
         "grupos": grupos,
         "ocultas": [c for c in getattr(grupo, "COLUMNAS_OCULTAS", ()) if c in columnas],
         "ancla": ancla,
-        "filtros_ventana": [[e, c] for e, c in grupo.FILTROS_VENTANA if c in columnas],
+        "filtros_ventana": [[e, c] for e, c in grupo.FILTROS_VENTANA if c in columnas or c in virtuales],
+        "virtuales": virtuales,
+        "predefinidos": predefinidos,
+        "filtros_arbol": list(virtuales),                    # Empresa · Marca: lista en árbol (empresa > marca)
         "indicadores": [list(i) for i in getattr(grupo, "INDICADORES", ()) if i[1] in columnas],
         "filtros_ddmrp": grupo.FILTROS_DDMRP,
         "embudo": [int(n) for n in embudo],
@@ -573,6 +585,12 @@ label.check input{min-height:0;width:14px;height:14px;accent-color:#2F5597}
 .popup-filtro .item{display:flex;align-items:center;gap:6px;padding:2px 4px;white-space:nowrap;cursor:pointer}
 .popup-filtro .item:hover{background:#EEF3FA}
 .popup-filtro .item input{min-height:0;margin:0;accent-color:#2F5597}
+.arbol-hijos{display:none;padding-left:26px}
+.arbol-nodo.abierto>.arbol-hijos,.arbol-nodo.buscando>.arbol-hijos{display:block}
+.arbol-empresa{font-weight:600}
+.arbol-flecha{display:inline-block;width:14px;text-align:center;cursor:pointer;color:#595959;transition:transform .12s}
+.arbol-nodo.abierto .arbol-flecha,.arbol-nodo.buscando .arbol-flecha{transform:rotate(90deg)}
+.arbol-nombre{cursor:pointer;flex:1}
 .popup-botones{display:flex;gap:6px}
 .popup-botones button{flex:1}
 
@@ -938,8 +956,9 @@ function bloquear(si) {                                       // mientras una pe
 
 // ----------------------------------------------------------------------------- filtro de una columna (FiltroMultiple)
 class Filtro {
-  constructor(col, titulo, alCambiar) {
+  constructor(col, titulo, alCambiar, predefinidos = []) {
     this.col = col; this.titulo = titulo; this.alCambiar = alCambiar;
+    this.predefinidos = predefinidos;                         // [[texto del botón, valores que marca]] (Empresa · Marca)
     this.valores = []; this.elegidos = []; this.popup = null;
     this.texto = h("span", {class: "filtro-texto"});
     this.boton = h("button", {class: "filtro", onclick: () => this.popup ? this.cerrar() : this.abrir()},
@@ -970,7 +989,9 @@ class Filtro {
     this.buscar = h("input", {type: "search", placeholder: "Buscar…  (Enter: marca los que coinciden)", oninput: () => this.filtrarLista(),
                               onkeydown: e => { if (e.key === "Enter") this.marcarVisibles(); if (e.key === "Escape") this.cerrar(); }});
     this.lista = h("div", {class: "lista"});
-    this.popup = h("div", {class: "popup-filtro"}, this.buscar, this.lista,
+    const reglas = this.predefinidos.length ? h("div", {class: "popup-botones"}, ...this.predefinidos.map(([texto, valores]) =>
+      h("button", {title: "Marca solo las combinaciones de la regla:\n" + valores.join("\n"), onclick: () => this.fijar(valores)}, texto))) : null;
+    this.popup = h("div", {class: "popup-filtro"}, this.buscar, reglas, this.lista,
                    h("div", {class: "popup-botones"}, h("button", {onclick: () => this.marcarVisibles()}, "Marcar visibles"),
                      h("button", {onclick: () => this.limpiar()}, "Quitar todo"), h("button", {onclick: () => this.cerrar()}, "Cerrar")));
     this.popup._dueno = this.boton;
@@ -1019,6 +1040,78 @@ class Filtro {
   }
 }
 
+// ----------------------------------------------------------------------------- filtro Empresa · Marca en árbol (FiltroArbol)
+// Como el filtro de fechas de Power BI: cada empresa con su casilla y, al desplegarla (›), sus marcas. Marcar la
+// empresa marca todas sus marcas; a medias = solo algunas. Los valores siguen siendo "EMPRESA · MARCA".
+const SEP = " · ";
+class FiltroArbol extends Filtro {
+  pintar() {
+    super.pintar();
+    if (!this.elegidos.length) return;
+    const por = new Map();
+    for (const v of this.elegidos) { const e = v.split(SEP)[0]; por.set(e, (por.get(e) || 0) + 1); }
+    this.texto.textContent = [...por].map(([e, n]) => `${e} (${n})`).join(", ");
+  }
+  llenar() {
+    if (!this.abiertas) this.abiertas = new Set();            // empresas desplegadas (se mantienen al rehacer)
+    const arriba = this.lista.scrollTop, elegidos = new Set(this.elegidos), disponibles = new Set(this.valores);
+    const grupos = new Map();
+    for (const v of [...this.elegidos.filter(x => !disponibles.has(x)), ...this.valores]) {
+      const k = v.indexOf(SEP), e = k < 0 ? v : v.slice(0, k), m = k < 0 ? "" : v.slice(k + SEP.length);
+      if (!grupos.has(e)) grupos.set(e, new Map());
+      grupos.get(e).set(m, v);
+    }
+    const frag = document.createDocumentFragment();
+    for (const e of [...grupos.keys()].sort(compararTexto)) {
+      const hijos = [...grupos.get(e)].sort((a, b) => compararTexto(a[0], b[0]));
+      const cont = h("div", {class: "arbol-hijos"});
+      for (const [m, v] of hijos) {
+        const cb = h("input", {type: "checkbox"});
+        cb.checked = elegidos.has(v);
+        cb.addEventListener("change", () => this.cambio(v, cb.checked));
+        const it = h("label", {class: "item"}, cb, m);
+        it._valor = v;
+        cont.append(it);
+      }
+      const marcadas = hijos.filter(([, v]) => elegidos.has(v)).length;
+      const cbE = h("input", {type: "checkbox"});
+      cbE.checked = marcadas === hijos.length; cbE.indeterminate = marcadas > 0 && marcadas < hijos.length;
+      cbE.addEventListener("change", () => {               // la empresa: marca o quita todas sus marcas (las visibles)
+        const vis = [...cont.children].filter(it => it.style.display !== "none").map(it => it._valor);
+        this.fijar(cbE.checked ? [...this.elegidos, ...vis] : this.elegidos.filter(x => !vis.includes(x)));
+      });
+      const nodo = h("div", {class: "arbol-nodo" + (this.abiertas.has(e) ? " abierto" : "")});
+      const abrir = () => { nodo.classList.toggle("abierto"); nodo.classList.contains("abierto") ? this.abiertas.add(e) : this.abiertas.delete(e); };
+      nodo.append(h("div", {class: "item arbol-empresa"}, h("span", {class: "arbol-flecha", onclick: abrir}, "›"), cbE,
+                    h("span", {class: "arbol-nombre", onclick: abrir}, e)), cont);
+      frag.append(nodo);
+    }
+    this.lista.innerHTML = "";
+    this.lista.append(frag);
+    this.filtrarLista();
+    this.lista.scrollTop = arriba;
+  }
+  filtrarLista() {
+    const b = this.buscar.value.trim().toUpperCase();
+    for (const nodo of this.lista.children) {
+      let vis = 0;
+      for (const it of nodo.lastChild.children) {
+        const ok = !b || it._valor.toUpperCase().includes(b);
+        it.style.display = ok ? "" : "none";
+        vis += ok;
+      }
+      nodo.style.display = vis ? "" : "none";
+      nodo.classList.toggle("buscando", !!b);             // al buscar se ven las marcas que coinciden
+    }
+  }
+  cambio(v, si) { super.cambio(v, si); this.llenar(); }    // para que la casilla de la empresa quede al día
+  marcarVisibles() {
+    const vis = [];
+    for (const nodo of this.lista.children) for (const it of nodo.lastChild.children) if (it.style.display !== "none" && nodo.style.display !== "none") vis.push(it._valor);
+    this.fijar([...this.elegidos, ...vis]);
+  }
+}
+
 // ----------------------------------------------------------------------------- lo de cada pestaña de grupo (VentanaDDMRP)
 class Panel {
   constructor(i, cont, p) {
@@ -1059,6 +1152,7 @@ class Panel {
       for (let r = 0; r < this.n; r++) t[r] = aTexto(v[r], formato);
       this.textos[c] = t;
     }
+    for (const [c, t] of Object.entries(this.p.virtuales || {})) this.textos[c] = t;   // Empresa · Marca (solo filtra)
     const cols = this.columnas.map(c => this.textos[c]), b = new Array(this.n);
     for (let r = 0; r < this.n; r++) {
       let s = cols[0][r];
@@ -1215,7 +1309,10 @@ class Panel {
     this.filtros = {};
     for (const [nombre] of this.filtrosVentana) rejilla.append(h("div", {class: "campo"}, nombre.toUpperCase()));
     for (const [nombre, col] of this.filtrosVentana) {
-      const f = new Filtro(col, nombre, () => this.filtrar());
+      const predef = (this.p.predefinidos || {})[col] || [];
+      const Clase = (this.p.filtros_arbol || []).includes(col) ? FiltroArbol : Filtro;
+      const f = new Clase(col, nombre, () => this.filtrar(), predef);
+      if (predef.length) f.fijar(predef[0][1], false);        // al abrir vienen marcadas las reglas (no se guarda)
       this.filtros[col] = f;
       rejilla.append(f.boton);
     }

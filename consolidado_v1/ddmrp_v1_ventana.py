@@ -45,7 +45,8 @@ from PySide6.QtWidgets import (
 )
 
 import ddmrp_v1_excel
-from ddmrp_v1_comun import AYUDA_SQL, NOMBRE_EXCEL, NOMBRE_VALIDACION, TITULO_VENTANA
+from ddmrp_v1_comun import (AYUDA_SQL, COLUMNA_EMPRESA_MARCA, NOMBRE_EXCEL, NOMBRE_VALIDACION, TITULO_VENTANA,
+                            columna_empresa_marca, combinaciones_vistas)
 import ddmrp_v1_legible
 
 # ----------------------------------------------------------------------------- diseño
@@ -204,6 +205,8 @@ QLabel#flecha {{ color: {GRIS_TEXTO}; background: transparent; }}
 QFrame#popupFiltro {{ background: white; border: 1px solid #9DB4D8; border-radius: 6px; }}
 QFrame#popupFiltro QListWidget {{ border: 1px solid {BORDE}; }}
 QFrame#popupFiltro QListWidget::item {{ padding: 2px; }}
+QFrame#popupFiltro QTreeWidget {{ border: 1px solid {BORDE}; }}
+QFrame#popupFiltro QTreeWidget::item {{ padding: 2px; }}
 """
 
 
@@ -576,10 +579,11 @@ class FiltroMultiple(QPushButton):
     """Filtro de una columna: al hacer clic abre una lista con casillas para elegir UNO O VARIOS valores.
     Sin nada marcado = (Todas). Arriba tiene un buscador: Enter marca todos los valores que coinciden."""
 
-    def __init__(self, columna, al_cambiar, titulo=None):
+    def __init__(self, columna, al_cambiar, titulo=None, predefinidos=()):
         super().__init__()
         self.setObjectName("filtro")
         self.columna, self.al_cambiar = columna, al_cambiar
+        self.predefinidos = list(predefinidos)          # [(texto del botón, valores que marca)] (filtro Empresa · Marca)
         self.titulo = titulo or columna                 # nombre que se muestra (etiqueta del filtro)
         self.valores, self.elegidos = [], []            # valores de la lista / marcados (en el orden en que se marcaron)
         self.popup, self._llenando = None, False
@@ -600,13 +604,15 @@ class FiltroMultiple(QPushButton):
     def activo(self):
         return bool(self.elegidos)
 
-    def _pintar(self):
+    def _texto(self):
         if not self.elegidos:
-            texto = TODAS
-        elif len(self.elegidos) == 1:
-            texto = self.elegidos[0]
-        else:
-            texto = f"({len(self.elegidos)}) " + ", ".join(self.elegidos)
+            return TODAS
+        if len(self.elegidos) == 1:
+            return self.elegidos[0]
+        return f"({len(self.elegidos)}) " + ", ".join(self.elegidos)
+
+    def _pintar(self):
+        texto = self._texto()
         self.setText(self.fontMetrics().elidedText(texto, Qt.ElideRight, max(20, self.width() - 34)))
         self.setToolTip(f"Filtrar por {self.titulo}: clic para marcar uno o varios valores"
                         + ("\n\nMarcados:\n" + "\n".join(self.elegidos) if self.elegidos else ""))
@@ -646,6 +652,14 @@ class FiltroMultiple(QPushButton):
         self.buscar.textChanged.connect(self._filtrar_lista)
         self.buscar.returnPressed.connect(self._marcar_visibles)
         capa.addWidget(self.buscar)
+        if self.predefinidos:                           # p. ej. "General LLANTAS": vuelve a marcar las reglas
+            fila = QHBoxLayout()
+            for texto, valores in self.predefinidos:
+                boton = QPushButton(texto)
+                boton.setToolTip("Marca solo las combinaciones de la regla:\n" + "\n".join(valores))
+                boton.clicked.connect(lambda _=False, v=valores: self.fijar(v))
+                fila.addWidget(boton)
+            capa.addLayout(fila)
         self.lista = QListWidget()
         self.lista.setUniformItemSizes(True)
         self.lista.itemChanged.connect(self._cambio)
@@ -704,6 +718,103 @@ class FiltroMultiple(QPushButton):
         visibles = [self.lista.item(i).text() for i in range(self.lista.count()) if not self.lista.item(i).isHidden()]
         self.fijar(self.elegidos + visibles)
 
+class FiltroArbol(FiltroMultiple):
+    """Filtro "Empresa · Marca" en árbol (como el filtro de fechas de Power BI): cada empresa con su casilla y, al
+    desplegarla (›), sus marcas. Marcar la empresa marca todas sus marcas; a medias = solo algunas.
+    Por dentro los valores siguen siendo "EMPRESA · MARCA": filtra igual que FiltroMultiple."""
+    SEP = " · "
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.abiertas = set()                           # empresas desplegadas (se mantienen al rehacer el árbol)
+        self._aviso_pendiente = False
+
+    def _texto(self):
+        if not self.elegidos:
+            return TODAS
+        por_empresa = {}
+        for v in self.elegidos:
+            empresa = v.split(self.SEP, 1)[0]
+            por_empresa[empresa] = por_empresa.get(empresa, 0) + 1
+        return ", ".join(f"{e} ({n})" for e, n in por_empresa.items())
+
+    def _construir(self):
+        super()._construir()
+        self.arbol = QTreeWidget()
+        self.arbol.setHeaderHidden(True)
+        self.arbol.setUniformRowHeights(True)
+        self.arbol.itemChanged.connect(self._cambio_arbol)
+        self.arbol.itemExpanded.connect(lambda item: self.abiertas.add(item.text(0)))
+        self.arbol.itemCollapsed.connect(lambda item: self.abiertas.discard(item.text(0)))
+        self.popup.layout().replaceWidget(self.lista, self.arbol)
+        self.lista.deleteLater()
+        self.lista = self.arbol
+
+    def _llenar_lista(self):
+        self._llenando = True
+        arriba = self.arbol.verticalScrollBar().value()
+        self.arbol.clear()
+        elegidos, disponibles = set(self.elegidos), set(self.valores)
+        grupos = {}
+        for valor in [v for v in self.elegidos if v not in disponibles] + self.valores:
+            empresa, _, marca = valor.partition(self.SEP)
+            grupos.setdefault(empresa, {})[marca] = valor
+        for empresa in sorted(grupos):
+            padre = QTreeWidgetItem([empresa])
+            padre.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsAutoTristate)
+            padre.setCheckState(0, Qt.Unchecked)
+            fuente = padre.font(0)
+            fuente.setBold(True)
+            padre.setFont(0, fuente)
+            self.arbol.addTopLevelItem(padre)
+            for marca in sorted(grupos[empresa]):
+                hijo = QTreeWidgetItem([marca])
+                hijo.setData(0, Qt.UserRole, grupos[empresa][marca])
+                hijo.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled)
+                hijo.setCheckState(0, Qt.Checked if grupos[empresa][marca] in elegidos else Qt.Unchecked)
+                padre.addChild(hijo)
+            padre.setExpanded(empresa in self.abiertas)
+        self._filtrar_lista(self.buscar.text())
+        self.arbol.verticalScrollBar().setValue(arriba)
+        self._llenando = False
+
+    def _hijos(self):
+        for i in range(self.arbol.topLevelItemCount()):
+            padre = self.arbol.topLevelItem(i)
+            for k in range(padre.childCount()):
+                yield padre, padre.child(k)
+
+    def _filtrar_lista(self, texto):
+        buscado = texto.strip().upper()
+        visibles = {}
+        for padre, hijo in self._hijos():
+            oculto = bool(buscado) and buscado not in hijo.data(0, Qt.UserRole).upper()
+            hijo.setHidden(oculto)
+            visibles[id(padre)] = visibles.get(id(padre), 0) + (not oculto)
+        for i in range(self.arbol.topLevelItemCount()):
+            padre = self.arbol.topLevelItem(i)
+            padre.setHidden(not visibles.get(id(padre)))
+            if buscado and visibles.get(id(padre)):
+                padre.setExpanded(True)
+
+    def _cambio_arbol(self, item, columna=0):
+        # al marcar una empresa Qt marca sus marcas una por una: se lee el árbol una sola vez, al final
+        if self._llenando or self._aviso_pendiente:
+            return
+        self._aviso_pendiente = True
+        QTimer.singleShot(0, self._leer_arbol)
+
+    def _leer_arbol(self):
+        self._aviso_pendiente = False
+        marcados = [h.data(0, Qt.UserRole) for _, h in self._hijos() if h.checkState(0) == Qt.Checked]
+        nuevos = set(marcados)
+        self.elegidos = [v for v in self.elegidos if v in nuevos] + [v for v in marcados if v not in self.elegidos]
+        self._pintar()
+        self.al_cambiar()
+
+    def _marcar_visibles(self):
+        self.fijar(self.elegidos + [h.data(0, Qt.UserRole) for p, h in self._hijos() if not h.isHidden()])
+
 
 def preparar_app():
     """QApplication con el estilo de la ventana (una sola vez)."""
@@ -736,7 +847,7 @@ class VentanaDDMRP:
                  columnas_ocultas=(), colores_fila=(), indicadores=(), columna_ancla=None, recargar=None,
                  formulas_excel=None, nombre="LLANTAS", nombre_excel="NEUMATICOS", archivo_formulas="formulas.sql",
                  actualizar_resumenes=None, principal=None, nombres_encabezado=None, filtro_obligatorio=None,
-                 logica_empresas=None):
+                 logica_empresas=None, vistas=None):
         """recargar: función que vuelve a leer todo (datos del ítem y cálculos) y devuelve
         (df, embudo, sql, formulas). La usa el botón 'Solo recalcular'.
         actualizar_resumenes(avance): corre las tablas resumen; devuelve [(nombre, error)] de las que fallaron.
@@ -744,6 +855,7 @@ class VentanaDDMRP:
         formulas_excel: {columna: fórmula de Excel} para el botón 'Excel de validación'.
         logica_empresas: hoja LÓGICA EMPRESAS del Excel de validación (LOGICA_EMPRESAS de grupo.py).
         filtro_obligatorio: columna de un filtro de la ventana en la que hay que elegir UNA opción para exportar.
+        vistas: VISTAS de grupo.py (filtro "Empresa · Marca": reglas marcadas al abrir; no es columna del reporte).
         nombre / nombre_excel / archivo_formulas: del grupo de producto (título, nombre del Excel y textos).
         principal: la VentanaGrupos que la contiene (None = ventana sola, como antes)."""
         self.app = preparar_app()
@@ -756,9 +868,10 @@ class VentanaDDMRP:
         self.nombres_encabezado = dict(nombres_encabezado or {})   # columna -> nombre que se muestra (ventana y Excel)
         self.filtros_ddmrp = filtros_ddmrp
         self.colores_fila = list(colores_fila)
+        self.vistas = dict(vistas or {})              # VISTAS de grupo.py (filtro Empresa · Marca)
         self._cargar(df, embudo, sql, formulas)
         self.pos = {c: i for i, c in enumerate(self.columnas)}
-        self.filtros_ventana = [(e, c) for e, c in filtros_ventana if c in self.columnas]
+        self.filtros_ventana = [(e, c) for e, c in filtros_ventana if c in self.textos.columns]   # + Empresa · Marca
         self.filtro_obligatorio = filtro_obligatorio if filtro_obligatorio in dict((c, e) for e, c in self.filtros_ventana) else None
         self.ocultas = [c for c in columnas_ocultas if c in self.columnas]
         self.indicadores = [i for i in indicadores if i[1] in self.columnas]
@@ -836,6 +949,8 @@ class VentanaDDMRP:
         textos = {}
         for col in self.datos.columns:
             textos[col] = self.datos[col].map(lambda v, c=col: a_texto(v, c))
+        if {"EMPRESA", "MARCA"} <= set(self.datos.columns):     # filtro Empresa · Marca (solo para filtrar)
+            textos[COLUMNA_EMPRESA_MARCA] = columna_empresa_marca(self.datos)
         self.textos = pd.DataFrame(textos, index=self.datos.index)
         busqueda = self.textos[self.columnas[0]]
         for col in self.columnas[1:]:
@@ -1078,7 +1193,12 @@ class VentanaDDMRP:
         self.filtros = {}                                        # columna -> FiltroMultiple (uno o varios valores)
         for i, (nombre, columna) in enumerate(self.filtros_ventana):
             rejilla.addWidget(etiqueta(nombre.upper(), "campo"), 0, i)
-            filtro = FiltroMultiple(columna, self.filtrar, nombre)
+            predefinidos = (combinaciones_vistas(self.vistas, set(self.textos[columna]))
+                            if columna == COLUMNA_EMPRESA_MARCA else [])
+            clase = FiltroArbol if columna == COLUMNA_EMPRESA_MARCA else FiltroMultiple
+            filtro = clase(columna, self.filtrar, nombre, predefinidos)
+            if predefinidos:                                     # al abrir vienen marcadas las reglas (no se guarda)
+                filtro.fijar(predefinidos[0][1], avisar=False)
             rejilla.addWidget(filtro, 1, i)
             rejilla.setColumnStretch(i, 1)
             self.filtros[columna] = filtro
@@ -2025,7 +2145,7 @@ class VentanaGrupos:
                     formulas_excel=getattr(g, "FORMULAS_EXCEL_VALIDACION", None),
                     nombres_encabezado=getattr(g, "NOMBRES_ENCABEZADO", None),
                     filtro_obligatorio=getattr(g, "FILTRO_OBLIGATORIO_EXPORTAR", None),
-                    logica_empresas=getattr(g, "LOGICA_EMPRESAS", None),
+                    logica_empresas=getattr(g, "LOGICA_EMPRESAS", None), vistas=getattr(g, "VISTAS", None),
                     nombre=g.NOMBRE, nombre_excel=getattr(g, "NOMBRE_EXCEL", g.NOMBRE),
                     archivo_formulas=f"grupos\\{g.CARPETA.name}\\formulas.sql",
                     actualizar_resumenes=self.actualizar_tablas_resumen, principal=self)
