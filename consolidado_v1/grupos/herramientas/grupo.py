@@ -260,7 +260,7 @@ FORMULAS_EXCEL_VALIDACION.update({
 # Hoja LÓGICA EMPRESAS del Excel de validación: la homologación de formulas.sql (PASO 2), solo como explicación.
 # Si cambia en formulas.sql, cambiarla también aquí.
 LOGICA_EMPRESAS = {
-    "titulo": ("LÓGICA DE EMPRESAS (homologación, formulas.sql PASO 2): el mismo ítem (mismo nombre) está en dos "
+    "titulo": ("LÓGICA DE EMPRESAS (homologación, formulas.sql PASO 2): el mismo ítem (mismo código de barras) está en dos "
                "empresas; una importa y la otra comercializa, y una toma los datos de la otra."),
     "encabezados": ["ÍTEMS", "IMPORTA", "COMERCIALIZA", "QUÉ SE TOMA DE LA OTRA EMPRESA"],
     "filas": [
