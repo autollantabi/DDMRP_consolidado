@@ -46,8 +46,8 @@ N_TRAMOS           = 12
 MIN_TRAMOS_LIMPIOS = 3  # con menos tramos el CV no se puede medir -> VF medio
 
 # HOMOLOGACIONES (las mismas de core.vw_ddmrp_ventas): las ventas de los ítems de la empresa
-# origen que cumplen la condición se pasan al ítem de la empresa destino con el MISMO NOMBRE
-# (dim_item.dit_nombre), y ese ítem toma los días con inventario del origen. El origen queda
+# origen que cumplen la condición se pasan al ítem de la empresa destino con el MISMO CÓDIGO DE
+# BARRAS (dim_item.dit_codigobarras), y ese ítem toma los días con inventario del origen. El origen queda
 # sin esas ventas. La condición se aplica sobre dim_item (alias "o").
 #   ROADWING PESADO: STOX -> AUTOLLANTA
 #   CST motos:       MAXXIMUNDO -> STOX
@@ -170,9 +170,10 @@ def sin_prefijo(codigo):
 
 
 # ---------------------------------------------------------------------------
-# HOMOLOGACIÓN (reglas en HOMOLOGACIONES), por nombre exacto del ítem en dim_item, igual que
-# vw_ddmrp_ventas. Ítems del origen sin un ítem con el mismo nombre en el destino se quedan
-# en su empresa.
+# HOMOLOGACIÓN (reglas en HOMOLOGACIONES), por código de barras del ítem en dim_item
+# (dit_codigobarras), igual que vw_ddmrp_ventas. Solo cruza si ese código de barras es único en
+# la empresa destino (así no cruzan barras de relleno como 'UF'). Ítems del origen sin un ítem
+# con el mismo código de barras en el destino se quedan en su empresa.
 # Devuelve {(empresa origen, código): (empresa destino, código)},
 #   ej. {("STOX", "ST_2001114"): ("AUTOLLANTA", "AU_2003841")}
 # ---------------------------------------------------------------------------
@@ -184,8 +185,11 @@ def leer_homologacion():
             cur.execute(f"""
                 SELECT o.dit_codigo, d.dit_codigo
                 FROM core.dim_item o
-                JOIN core.dim_item d ON d.dit_empresa = %(destino)s AND d.dit_nombre = o.dit_nombre
+                JOIN core.dim_item d ON d.dit_empresa = %(destino)s AND d.dit_codigobarras = o.dit_codigobarras
                 WHERE o.dit_empresa = %(origen)s AND {condicion}
+                  AND NOT EXISTS (SELECT 1 FROM core.dim_item x
+                                  WHERE x.dit_empresa = %(destino)s AND x.dit_codigobarras = o.dit_codigobarras
+                                    AND x.dit_codigo <> d.dit_codigo)
             """, {"origen": origen, "destino": destino})
             pares = cur.fetchall()
             mapa.update({(origen, cod_o): (destino, cod_d) for cod_o, cod_d in pares})
