@@ -1,6 +1,8 @@
 name: Deploy DDMRP
 
 # Se ejecuta en un runner autoalojado instalado en el servidor Docker (sin SSH entrante).
+# Todo vive bajo UNA sola imagen (grupovii/ddmrp:latest): cada despliegue la reconstruye con el mismo tag,
+# reemplaza el contenedor y borra la versión anterior (queda sin nombre y se elimina con prune).
 on:
   push:
     branches: [main-deploy]
@@ -30,7 +32,7 @@ jobs:
           docker build \
             --build-arg GIT_SHA="${GITHUB_SHA::7}" \
             --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            -t "$IMAGE:latest" -t "$IMAGE:${GITHUB_SHA::7}" .
+            -t "$IMAGE:latest" .
 
       # Opcional: deja una copia en Docker Hub. Se omite si no hay credenciales configuradas.
       - name: Push a Docker Hub
@@ -38,11 +40,10 @@ jobs:
         run: |
           echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
           docker push "$IMAGE:latest"
-          docker push "$IMAGE:${GITHUB_SHA::7}"
 
       - name: Desplegar
         run: |
           cd "$DEPLOY_DIR"
           docker compose up -d --no-build --force-recreate
-          docker image prune -f
+          docker image prune -f        # borra la versión anterior de grupovii/ddmrp (quedó sin tag)
           docker compose ps
